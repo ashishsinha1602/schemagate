@@ -1288,7 +1288,7 @@ descriptions.
 | body (name + column names, summed) | 15.3 / 45.2 / 64.1 / 78.6 | 24.3 / 46.8 / 49.8 / 50.0 | 9.2 / 20.3 / 30.9 / 45.9 |
 | name | 16.3 / 45.0 / 60.6 / 71.1 | 19.4 / 36.6 / 43.1 / 44.9 | 15.4 / 32.3 / 40.8 / 44.4 |
 | column (best single column) | 11.9 / 35.4 / 48.5 / 64.6 | 22.9 / 52.9 / 63.5 / 64.9 | 14.6 / 41.8 / 55.9 / 74.4 |
-| fused (`select(top_k=k)`, hashed) | 9.8 / 48.7 / 65.9 / 79.5 | 28.9 / 76.6 / 95.3 / 100.0 | 8.6 / 51.1 / 64.9 / 78.7 |
+| fused (`select(top_k=k)`, hashed, 1.22.0) | 18.1 / 50.2 / 65.9 / 79.5 | 30.5 / 76.6 / 95.3 / 100.0 | 27.0 / 51.1 / 64.9 / 78.7 |
 
 Spider and BIRD are left out of the table: every channel but name is above 82
 at ten there, and the fusion is at 99 to 100.
@@ -1313,15 +1313,28 @@ questions, so one or two questions). The default stays at 0.5; a catalog whose
 column names are codes can pass `lexical_weight=0`. No single channel beats the
 fusion at ten on any set, which was not true before 1.18.0.
 
-**Open: very small selections.** The fused row is one `select(top_k=k)` per k,
-not the top 20 cut down. At k=1 it is *below* every single channel on BEAVER
-(9.8 against 12.7 to 16.3) and on LiveSQLBench-Large (8.6 against 9.2 to 20.1),
-and at k=3 below the body and name channels on BEAVER (27.7 against 34.2 and
-36.2). The first table of a `top_k=20` selection scores 18.1 and 27.0 on the
-same two sets, so the ranking is right and the best-ranked table is being
-displaced when there are only one or three slots. The cause is not traced yet.
-Nobody runs text-to-SQL at `top_k=1`, and from k=5 up the fusion is ahead, but
-it is a real defect and is not fixed here.
+**Very small selections (fixed in 1.22.0).** The fused row is one
+`select(top_k=k)` per k, not the top 20 cut down, and measuring it that way
+exposed a defect. `select` gives one slot to the body channel's best hit and up
+to three to coverage (a table for each thing the question named). Each is
+budget-neutral: on a full budget it displaces the weakest ranked pick. With six
+slots that is the sixth-best table; with one slot it was the best one. Through
+1.21.0, `select(top_k=1)` scored *below* every single channel on BEAVER (9.8
+against 12.7 to 16.3) and on LiveSQLBench-Large (8.6 against 9.2 to 20.1).
+Since 1.22.0 reserved picks may take at most half the budget
+(`Catalog.reserved_share = 0.5`), so the first `top_k - top_k // 2` ranked
+picks stay. Fused recall, hashed, before and after:
+
+| recall@1 / @2 / @3 / @5 | Spider | BIRD | BEAVER | LiveSQLBench | LiveSQLBench-Large |
+|---|---|---|---|---|---|
+| 1.21.0 | 70.4 / 89.9 / 96.9 / 99.4 | 47.5 / 76.0 / 87.3 / 93.5 | 9.8 / 19.8 / 27.7 / 48.7 | 28.9 / 49.8 / 62.3 / 76.6 | 8.6 / 27.0 / 39.1 / 51.1 |
+| 1.22.0 | 68.9 / 89.9 / 96.9 / 99.4 | 49.0 / 76.0 / 87.3 / 93.5 | 18.1 / 25.4 / 37.0 / 50.2 | 30.5 / 49.7 / 62.3 / 76.6 | 27.0 / 31.1 / 39.7 / 51.1 |
+
+Recall at 6 and at 10 is identical on all five sets, so the default budget and
+every number above are unchanged. Spider loses 1.5 at k=1: there the body
+channel's favourite was right more often than the fused first. A share of 2/3
+fixes only k=1 (BEAVER 30.5 at 3, 48.8 at 5); a half was better or equal at
+every k measured.
 
 **The join graph (1.19.0, opt-in).** The table above is with `Catalog.join_weight = 0.25`. It is **off by
 default**: on `tests/bench.py`'s questions in business words, which share no vocabulary with the schema, it lifted

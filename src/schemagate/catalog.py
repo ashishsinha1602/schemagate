@@ -95,6 +95,16 @@ _COVERAGE_MIN_IDF = 2.0
 #: double the prompt it was meant to keep small.
 _COVERAGE_MAX = 3
 
+#: The share of ``top_k`` that reserved picks -- a glossary term's object, the
+#: body channel's best hit, a coverage pick -- may take from the ranking. Each
+#: of them is budget-neutral: once the budget is full it displaces the weakest
+#: ranked pick. With six slots that is the sixth-best table. With one slot it
+#: was the best table: ``select(top_k=1)`` returned the body channel's favourite
+#: instead of the fused ranking's first, and scored below every single channel
+#: on two retrieval sets (BENCHMARKS.md, "very small selections"). So the first
+#: ``top_k - floor(top_k * share)`` ranked picks cannot be displaced.
+RESERVED_SHARE = 0.5
+
 
 #: What a description is worth, against 1.0 for the name and 1.0 for the body.
 #: Below them on purpose: a description is generated, it is the part most
@@ -514,6 +524,8 @@ class Catalog:
         #: The rank-fusion constant (see `_RRF_K`). Per catalog so a benchmark can
         #: compare settings on one index without rebuilding it.
         self.rrf_k = _RRF_K
+        #: See `RESERVED_SHARE`. 1.0 restores the behaviour before 1.22.0.
+        self.reserved_share = RESERVED_SHARE
         #: How much of its vote a lexical channel keeps per object. ``"relative"``:
         #: the object's share of the question's idf mass, against the best share
         #: in that channel -- the top match keeps its full vote, a one-word match
@@ -1749,6 +1761,9 @@ class Catalog:
             score_of = dict(ranked)
             ranked = [(d.qname, score_of.get(d.qname, 0.0)) for d in reordered]
 
+        # The best-ranked picks no reserved slot may displace (`RESERVED_SHARE`).
+        _keep = max(0, top_k - int(top_k * self.reserved_share + 1e-9))
+        _protected: set = set()
         for q, s in ranked:
             if len(chosen) >= top_k:
                 break
@@ -1758,6 +1773,8 @@ class Catalog:
                         "vector" if q in vec_rank else "lexical"))
                 chosen.append(Scored(self._docs[q], s, reason))
                 taken.add(q)
+                if len(_protected) < _keep:
+                    _protected.add(q)
 
         # Every glossary term the question used gets one of its objects in,
         # the way coverage below does for words in names. Budget-neutral: it
@@ -1769,7 +1786,8 @@ class Catalog:
             best = max(qs, key=lambda q: (fused.get(q, 0.0), q))
             if len(chosen) >= top_k:
                 for i in range(len(chosen) - 1, -1, -1):
-                    if chosen[i].reason not in ("pinned", "covers", "term"):
+                    if (chosen[i].reason not in ("pinned", "covers", "term")
+                            and chosen[i].doc.qname not in _protected):
                         taken.discard(chosen[i].doc.qname)
                         del chosen[i]
                         break
@@ -1804,7 +1822,8 @@ class Catalog:
                     and body_best not in taken):
                 if len(chosen) >= top_k:
                     for i in range(len(chosen) - 1, -1, -1):
-                        if chosen[i].reason not in ("pinned", "covers", "term"):
+                        if (chosen[i].reason not in ("pinned", "covers", "term")
+                                and chosen[i].doc.qname not in _protected):
                             taken.discard(chosen[i].doc.qname)
                             del chosen[i]
                             break
@@ -1817,7 +1836,7 @@ class Catalog:
 
         # Cover every thing the question named, not just the best-scoring ones.
         #
-        # A question that needs a join names two things -- "campaigns … and
+        # A question that needs a join names two things -- "campaigns â€¦ and
         # the tenant name" -- and ranking answers only the first. Every slot
         # went to a campaign table, `tenants` was absent at top_k=30, and the
         # model correctly reported that the tables it was shown could not
@@ -1863,7 +1882,7 @@ class Catalog:
         for token in uncovered[:_COVERAGE_MAX]:
             # Among the objects carrying this word, prefer the one the schema
             # itself treats as the thing -- the one other objects point at.
-            # Ranking alone gave "…and the tenant name" a dashboard view over
+            # Ranking alone gave "â€¦and the tenant name" a dashboard view over
             # `tenants`, and the model could not resolve a tenant from it.
             best = fallback = None
             for q, sc_val in ranked:
@@ -1884,7 +1903,8 @@ class Catalog:
             # gets six, and the prompt it was sizing stays the size it sized.
             if len(chosen) >= top_k:
                 for i in range(len(chosen) - 1, -1, -1):
-                    if chosen[i].reason not in ("pinned", "covers", "term"):
+                    if (chosen[i].reason not in ("pinned", "covers", "term")
+                            and chosen[i].doc.qname not in _protected):
                         taken.discard(chosen[i].doc.qname)
                         del chosen[i]
                         break

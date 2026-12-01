@@ -198,6 +198,9 @@
   function qname(d) { return d.schema ? `${d.schema}.${d.name}` : d.name; }
   const NAME_WEIGHT = 1.0, PROSE_WEIGHT = 1.0, NAMED_BOOST = 4.0;
   const COVERAGE_MIN_IDF = 2.0, COVERAGE_MAX = 3;
+  // Twin of RESERVED_SHARE in catalog.py: reserved picks (body best, coverage) may take at most this share
+  // of topK, so the first topK - floor(topK * share) ranked picks cannot be displaced.
+  const RESERVED_SHARE = 0.5;
   // catalog.py's _names_something: a table holding a name a reader would show.
   const NAME_COLUMN = /(?:^|_)(?:name|title|label)$/i;
   const namesSomething = (d) => (d.columns || []).some((c) => NAME_COLUMN.test(c.name || ""));
@@ -578,7 +581,8 @@
       fused = this._joinLift(fused, who);
       const chosen = [], taken = new Set();
       for (const name of pin) for (const [q, d] of this.docs) if ((q === name || d.name === name) && allowedSet.has(q) && !taken.has(q)) { chosen.push({ doc: d, score: 1.0, reason: "pinned" }); taken.add(q); }
-      for (const [q, s] of fused) { if (chosen.length >= topK) break; if (!taken.has(q)) { const reason = vecRank.has(q) && lexRank.has(q) ? "hybrid" : vecRank.has(q) ? "vector" : "lexical"; chosen.push({ doc: this.docs.get(q), score: s, reason }); taken.add(q); } }
+      const keep = Math.max(0, topK - Math.floor(topK * RESERVED_SHARE + 1e-9)), protectedPicks = new Set();
+      for (const [q, s] of fused) { if (chosen.length >= topK) break; if (!taken.has(q)) { const reason = vecRank.has(q) && lexRank.has(q) ? "hybrid" : vecRank.has(q) ? "vector" : "lexical"; chosen.push({ doc: this.docs.get(q), score: s, reason }); taken.add(q); if (protectedPicks.size < keep) protectedPicks.add(q); } }
       // Column evidence gets one slot -- twin of the block in catalog.py.
       // The body channel is the only one that sees columns, so its single
       // best hit is the one piece of evidence nothing else guarantees. Same
@@ -600,7 +604,7 @@
               // dropped table marked as taken, and FK expansion then skipped
               // it -- one table short of the Python result on 6 of 1,789
               // parity cases.
-              if (chosen[i].reason !== "pinned" && chosen[i].reason !== "covers") { taken.delete(qname(chosen[i].doc)); chosen.splice(i, 1); dropped = true; break; }
+              if (chosen[i].reason !== "pinned" && chosen[i].reason !== "covers" && !protectedPicks.has(qname(chosen[i].doc))) { taken.delete(qname(chosen[i].doc)); chosen.splice(i, 1); dropped = true; break; }
             if (!dropped) bodyBest = null;
           }
           if (bodyBest !== null) { chosen.push({ doc: this.docs.get(bodyBest), score: fusedScore.get(bodyBest) || 0.0, reason: "covers" }); taken.add(bodyBest); }
@@ -634,7 +638,7 @@
           if (chosen.length >= topK) {
             let dropped = false;
             for (let i2 = chosen.length - 1; i2 >= 0; i2--)
-              if (chosen[i2].reason !== "pinned" && chosen[i2].reason !== "covers") {
+              if (chosen[i2].reason !== "pinned" && chosen[i2].reason !== "covers" && !protectedPicks.has(qname(chosen[i2].doc))) {
                 // qname(doc), as above: `.doc.qname` is undefined on these objects.
                 taken.delete(qname(chosen[i2].doc)); chosen.splice(i2, 1); dropped = true; break;
               }

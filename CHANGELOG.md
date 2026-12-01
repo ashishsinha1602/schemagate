@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: a very small `top_k` no longer loses the best-ranked table.** `select` gives one slot to the body
+  channel's best hit and up to three to coverage, each displacing the weakest ranked pick once the budget is
+  full. With `top_k=1` the weakest pick was the best one, so the answer was the body channel's favourite. Reserved
+  picks may now take at most half the budget (`Catalog.reserved_share = 0.5`; 1.0 restores the old behaviour).
+  On Snowflake's schema-retrieval sets recall@1 went from 9.8 to 18.1 on BEAVER and from 8.6 to 27.0 on
+  LiveSQLBench-Large, recall@3 on BEAVER from 27.7 to 37.0; recall at 6 and 10 is unchanged on all five sets, and
+  Spider loses 1.5 at k=1. Found by `benchmarks/channel_recall.py`. The JavaScript port in the Studio page has
+  the same change.
+- **`benchmarks/channel_recall.py`**, **`benchmarks/uniql_oracle_column_shape.py`** and a per-task SQL call log
+  for the LiveSQLBench agent (#262). Results in BENCHMARKS.md and the result READMEs.
+
 ## 1.21.0
 
 **Databricks: Unity Catalog grants, backtick-quoted SQL, and a tested page** ([docs/databricks.md](docs/databricks.md)).
