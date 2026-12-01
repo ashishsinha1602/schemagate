@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.21.0
+
+**Databricks: Unity Catalog grants, backtick-quoted SQL, and a tested page** ([docs/databricks.md](docs/databricks.md)).
 
 - **Fix: backtick-quoted names on Databricks and BigQuery.** The SQL parser was not told the dialect for
   Databricks, Snowflake, BigQuery or DuckDB, so `run_query` refused any statement that quoted a name with

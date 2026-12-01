@@ -22,7 +22,7 @@ what was not tested is listed at the end.
 pip install "schemagate[mcp]" databricks-sqlalchemy
 ```
 
-Backtick-quoted names (`` `orders` ``) need a schemagate release after 1.20.0.
+Backtick-quoted names (`` `orders` ``) need schemagate 1.21.0 or later.
 On 1.20.0 and earlier, `run_query` refuses a statement that quotes a name with
 backticks, because the SQL parser was not told the dialect.
 
@@ -75,7 +75,7 @@ it still holds the tables the question needs.
 
 On 1.20.0 the second row was 1 of 6, and the saving above was 97.5%: five of
 the six slots went to copies of one table, which is a small prompt and a wrong
-one. A release after 1.20.0 ranks a copy in a `<schema>_<suffix>` schema
+one. 1.21.0 ranks a copy in a `<schema>_<suffix>` schema
 (`tpch_sf10.orders`) below the same table in the base schema (`tpch.orders`),
 unless the question names that schema.
 
@@ -121,7 +121,7 @@ Measured on the warehouse:
 ### Take the rules from Unity Catalog
 
 You do not have to write the restrictions by hand. schemagate can read who
-holds `SELECT` in Unity Catalog and use that (in a release after 1.20.0):
+holds `SELECT` in Unity Catalog and use that (1.21.0 or later):
 
 ```bash
 export SCHEMAGATE_RESTRICT_FROM_GRANTS=1
