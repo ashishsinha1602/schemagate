@@ -32,3 +32,10 @@ path = "tests/fixtures/mcp-server.schema.2025-12-11.json"
 precedence = "override"
 SPDX-FileCopyrightText = "Model Context Protocol registry contributors <https://github.com/modelcontextprotocol/registry>"
 SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+# The papers are published on Zenodo under CC-BY-4.0; the site serves the same PDFs.
+[[annotations]]
+path = "docs/papers/*.pdf"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Ashish Sinha"
+SPDX-License-Identifier = "CC-BY-4.0"

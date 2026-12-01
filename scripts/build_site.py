@@ -41,9 +41,9 @@ REPO = "https://github.com/ashishsinha1602/schemagate"
 # IndexNow (Bing, Yandex, Naver, Seznam): the key is public by design -- the
 # engine fetches {BASE}/{key}.txt to check the submitter controls the host.
 INDEXNOW_KEY = "6d4ff72eaaf814bda9afbed0eccac1b5"
-TITLE = "schemagate — identity-scoped schema selection for text-to-SQL"
+TITLE = "schemagate â€” identity-scoped schema selection for text-to-SQL"
 DESC = ("Shows the model only the tables this caller may read, before any SQL exists, "
-        "and cuts prompt tokens 65–97%. Any SQLAlchemy database. pip install schemagate.")
+        "and cuts prompt tokens 65â€“97%. Any SQLAlchemy database. pip install schemagate.")
 
 CSS = """
 :root{--ink:#161A22;--muted:#5E6779;--line:#DCE1E9;--accent:#0F7B6C;--bg:#F5F7FA;--panel:#fff}
@@ -67,6 +67,7 @@ NAV = ('<nav><a href="/schemagate/">Demo</a><a href="/schemagate/install/">Insta
        '<a href="/schemagate/row-level-security/">Row-level security</a><a href="/schemagate/cost/">Cost</a>'
        '<a href="/schemagate/vanna-alternative/">Coming from Vanna</a>'
        '<a href="/schemagate/text-to-sql-business-definitions/">Business definitions</a>'
+       '<a href="/schemagate/papers/">Papers</a>'
        f'<a href="{REPO}">GitHub</a><a href="https://pypi.org/project/schemagate/">PyPI</a></nav>')
 
 
@@ -141,7 +142,7 @@ def build_index() -> None:
     intro = ('<header class="sg-intro"><h1>schemagate: schema selection for text-to-SQL</h1>'
              f'<p>{html.escape(DESC)} '
              'BIRD dev: 77.1% execution accuracy with one model call per question; UniQL Oracle: 63.7% first try. '
-             '<a href="/schemagate/install/">Install</a> · <a href="/schemagate/benchmarks/">Benchmarks</a> · '
+             '<a href="/schemagate/install/">Install</a> Â· <a href="/schemagate/benchmarks/">Benchmarks</a> Â· '
              f'<a href="{REPO}">GitHub</a></p></header>')
     intro_css = (".sg-intro{padding:10px 16px;border-bottom:1px solid rgba(127,127,127,.25);"
                  "font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}"
@@ -161,7 +162,7 @@ def build_vanna() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "vanna-alternative").mkdir(parents=True, exist_ok=True)
     (SITE / "vanna-alternative" / "index.html").write_text(page(
-        "Vanna AI alternatives after the archive — schemagate",
+        "Vanna AI alternatives after the archive â€” schemagate",
         "Vanna was archived 29 March 2026. What to move to (WrenAI, DB-GPT, DataLine), why "
         "keeping your MIT-licensed fork is a real option, and the one thing none of them do: "
         "apply identity at schema selection rather than at execution.",
@@ -175,7 +176,7 @@ def build_definitions() -> None:
              '<a class="cta" href="/schemagate/install/">Install</a></p>')
     (SITE / "text-to-sql-business-definitions").mkdir(parents=True, exist_ok=True)
     (SITE / "text-to-sql-business-definitions" / "index.html").write_text(page(
-        "Why text-to-SQL gets business questions wrong (measured) — schemagate",
+        "Why text-to-SQL gets business questions wrong (measured) â€” schemagate",
         "Text-to-SQL answered 1 of 21 business questions correctly without definitions and 15 of 21 "
         "with a glossary. The test, the eight planted definitions, and the one pattern it still misses.",
         "/text-to-sql-business-definitions/", body), "utf-8")
@@ -187,7 +188,7 @@ def build_benchmarks() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "benchmarks").mkdir(parents=True, exist_ok=True)
     (SITE / "benchmarks" / "index.html").write_text(page(
-        "schemagate on BIRD, UniQL, Spider and Spider 2.0 — execution accuracy and table recall",
+        "schemagate on BIRD, UniQL, Spider and Spider 2.0 â€” execution accuracy and table recall",
         "BIRD dev 77.1% execution accuracy with one model call per question; BIRD Mini-Dev 81.0 / 72.6 / 72.4 "
         "on SQLite / PostgreSQL / MySQL; UniQL Oracle 63.7% first try; table recall on Spider, BIRD and "
         "Spider 2.0-lite. Scored by each benchmark's own evaluator.",
@@ -214,7 +215,7 @@ def build_local_models() -> None:
              f'<a class="cta" href="{REPO}/blob/main/docs/local-models.md">On GitHub</a></p>')
     (SITE / "local-models").mkdir(parents=True, exist_ok=True)
     (SITE / "local-models" / "index.html").write_text(page(
-        "Text-to-SQL with a local model, no API key — schemagate",
+        "Text-to-SQL with a local model, no API key â€” schemagate",
         "What schemagate does offline already, what a local model downloads, how to point it at "
         "Ollama or LM Studio instead, and what each option actually sends off the machine.",
         "/local-models/", body), "utf-8")
@@ -226,7 +227,7 @@ def build_rls() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "row-level-security").mkdir(parents=True, exist_ok=True)
     (SITE / "row-level-security" / "index.html").write_text(page(
-        "Text-to-SQL and row-level security — schemagate",
+        "Text-to-SQL and row-level security â€” schemagate",
         "Text-to-SQL and row-level security, measured on Oracle 26ai: a caller whose VPD "
         "policy admits no rows still holds SELECT in the data dictionary, so a grant-based "
         "catalogue still shows the model the table. What to do about it, and the fix.",
@@ -239,7 +240,7 @@ def build_langchain() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "langchain").mkdir(parents=True, exist_ok=True)
     (SITE / "langchain" / "index.html").write_text(page(
-        "LangChain SQL agent with a schema too large for the context window — schemagate",
+        "LangChain SQL agent with a schema too large for the context window â€” schemagate",
         "A LangChain SQL agent sends the model your whole schema, and on a real "
         "database the table listing alone outgrows the context window. "
         "SchemagateRetriever is a drop-in retriever that selects the tables a "
@@ -336,7 +337,7 @@ machine, a server you already run, or a chat window you have open anyway &mdash;
 """
     (SITE / "install").mkdir(parents=True, exist_ok=True)
     (SITE / "install" / "index.html").write_text(page(
-        "Install schemagate — Docker, pip, or an OCI stack",
+        "Install schemagate â€” Docker, pip, or an OCI stack",
         f"Three ways to run schemagate: pip, a Docker image, or a one-click Oracle Cloud "
         f"stack. Version {v}, Apache-2.0, one dependency, no API key needed to select tables.",
         "/install/", body), "utf-8")
@@ -356,13 +357,13 @@ averaged over each schema's golden questions. Reproduce with <code>python tests/
 <p>The selection stays at about six tables however large the schema is, so the saving grows with the
 database. Real databases look like the last row.</p>
 <h2>Your numbers</h2>
-<p>Tokens per question: full schema <input id="tf" type="number" value="16095"> → selected <input id="ts" type="number" value="444">.
+<p>Tokens per question: full schema <input id="tf" type="number" value="16095"> â†’ selected <input id="ts" type="number" value="444">.
 Questions per day <input id="q" type="number" value="5000">. Input price $<input id="p" type="number" step="0.05" value="3.00"> per million tokens.</p>
 <p id="out" style="font-size:20px"></p>
 <p class="muted">This multiplies four numbers you typed; it knows nothing about your provider's actual pricing. The
 <a href="/schemagate/">demo</a> fills the token counts from a live question.</p>
 <h2>Two things that cost nothing</h2>
-<p>The selector never calls a model — BM25 plus a hashed embedder, offline, milliseconds. And the optional
+<p>The selector never calls a model â€” BM25 plus a hashed embedder, offline, milliseconds. And the optional
 one-sentence table descriptions can be written by any chat window you already have instead of an API key:
 <code>schemagate describe</code> prints the prompt and takes the JSON reply.</p>
 <p><a class="cta" href="https://pypi.org/project/schemagate/">pip install schemagate</a><a class="cta" href="{REPO}">GitHub</a></p>
@@ -370,15 +371,89 @@ one-sentence table descriptions can be written by any chat window you already ha
 function m(x){{return x>=1000?"$"+Math.round(x).toLocaleString():"$"+x.toFixed(2)}}
 function r(){{const g=i=>Math.max(0,+document.getElementById(i).value||0);const per=t=>t*g("q")*30/1e6*g("p");
 const f=per(g("tf")),s=per(g("ts"));document.getElementById("out").innerHTML=
-"<s style='color:var(--muted)'>"+m(f)+"</s> → <b style='color:var(--accent)'>"+m(s)+"</b> per month on schema tokens; <b>"+m(Math.max(0,f-s))+"</b> saved"}}
+"<s style='color:var(--muted)'>"+m(f)+"</s> â†’ <b style='color:var(--accent)'>"+m(s)+"</b> per month on schema tokens; <b>"+m(Math.max(0,f-s))+"</b> saved"}}
 for(const i of ["tf","ts","q","p"])document.getElementById(i).oninput=r;r();
 </script>"""
     (SITE / "cost").mkdir(parents=True, exist_ok=True)
     (SITE / "cost" / "index.html").write_text(page(
-        "Text-to-SQL prompt token cost calculator — schemagate",
+        "Text-to-SQL prompt token cost calculator â€” schemagate",
         "Full-schema prompts vs per-question table selection: measured token counts on six schemas "
-        "(65–97% fewer tokens) and a calculator for your own volume and price.",
+        "(65â€“97% fewer tokens) and a calculator for your own volume and price.",
         "/cost/", body), "utf-8")
+
+
+#: Papers, each with its own landing page carrying the Highwire Press citation_* tags Google Scholar
+#: reads, and the PDF on the same site. Scholar has no submission form; its guidance for an individual
+#: author is to put the paper on their own site in this form. Zenodo holds the same PDFs under a DOI,
+#: but Scholar's crawl of Zenodo is slow and patchy. The abstract here is the paper's own, unedited.
+PAPERS = [
+    {"slug": "let-the-model-run-the-query",
+     "pdf": "docs/papers/let_the_model_run_the_query.pdf",
+     "title": "Let the Model Run the Query: A Short Report on Five BIRD Leaderboards",
+     "date": "2026/11/28", "doi": "10.5281/zenodo.24631044",
+     "abstract": ("I ran a frontier model through five benchmarks from the BIRD family: Mini-Dev (2026), "
+                  "LiveSQLBench-Large, BIRD-CRITIC Flash, BIRD-CRITIC PostgreSQL and Effi-SQL. Nothing here "
+                  "is a new model. On every board the method is the same simple idea: let the model run its "
+                  "SQL against a private copy of the database, look at what comes back, and fix it. With "
+                  "Claude Opus 5.5 that reaches 89.13 on Mini-Dev, listed first on BIRD's board. On the other "
+                  "four boards my own runs, scored with the benchmark authors' evaluators, come in above the "
+                  "current first entry on three and second on one. Those four are submitted and wait for the "
+                  "BIRD team's check, so I label them that way throughout. I also report what did not help: "
+                  "more reasoning effort, more attempts, and schema pruning on small databases."),
+     "note": ("Since this report was written, the BIRD team has scored both BIRD-CRITIC entries itself "
+              "(63.50 on Flash and 58.49 on PostgreSQL, each listed first) and reproduced the LiveSQLBench-Large "
+              "agent run (40.21, listed second).")},
+    {"slug": "access-controlled-text-to-sql",
+     "pdf": "docs/papers/schemagate_access_control.pdf",
+     "title": ("Access-Controlled Text-to-SQL Without Showing the Model the Restricted Schema: "
+               "Results on Two Public Benchmarks, and a Fail-Closed Bug They Exposed"),
+     "date": "2026/10/17", "doi": "10.5281/zenodo.23446210",
+     "abstract": ("Text-to-SQL systems deployed inside organisations must answer the questions a user may ask "
+                  "and refuse the ones they may not. We evaluate schemagate, an open-source library combining "
+                  "identity-scoped schema selection (restricted tables and columns never reach the prompt), a "
+                  "one-line notice that the caller's view is partial, and a scope check that refuses any "
+                  "generated query touching data outside the caller's grants. Scored by each benchmark's own "
+                  "protocol, it reaches AC-F1 90.1 on BIRD in the RBAC Text-to-SQL benchmark (best reported: "
+                  "88.1, same model) and refusal F1 0.984 on all 19,624 Spider-ACL records (best reported: "
+                  "0.933). No answered query read a table or column outside the caller's grants, verified "
+                  "independently. We also report negative results, including a fail-closed bug in the query "
+                  "check that silently refused valid SQL."),
+     "note": ""},
+]
+AUTHOR = "Sinha, Ashish"
+
+
+def build_papers() -> None:
+    """/papers/ and one landing page per paper. The citation_* tags are what Scholar's inclusion
+    guidelines ask for; the PDF sits next to the page so citation_pdf_url is on the same host."""
+    (SITE / "papers").mkdir(parents=True, exist_ok=True)
+    items = []
+    for p in PAPERS:
+        d = SITE / "papers" / p["slug"]
+        d.mkdir(parents=True, exist_ok=True)
+        pdf_name = f"{p['slug']}.pdf"
+        shutil.copy(ROOT / p["pdf"], d / pdf_name)
+        pdf_url = f"{BASE}/papers/{p['slug']}/{pdf_name}"
+        tags = "".join(f'<meta name="{k}" content="{html.escape(v)}">' for k, v in (
+            ("citation_title", p["title"]), ("citation_author", AUTHOR),
+            ("citation_publication_date", p["date"]), ("citation_online_date", p["date"]),
+            ("citation_technical_report_institution", "Zenodo"), ("citation_doi", p["doi"]),
+            ("citation_pdf_url", pdf_url), ("citation_abstract_html_url", f"{BASE}/papers/{p['slug']}/"),
+            ("dc.title", p["title"]), ("dc.creator", "Ashish Sinha")))
+        note = f'<p class="muted"><strong>Update.</strong> {html.escape(p["note"])}</p>' if p["note"] else ""
+        body = (f"<h1>{html.escape(p['title'])}</h1><p>Ashish Sinha &middot; {p['date'][:4]}</p>"
+                f'<p><a class="cta" href="{pdf_name}">PDF</a>'
+                f'<a href="https://doi.org/{p["doi"]}">doi:{p["doi"]}</a></p>'
+                f"<h2>Abstract</h2><p>{html.escape(p['abstract'])}</p>{note}"
+                f'<p class="muted">Code and data: <a href="{REPO}">{REPO}</a></p>')
+        (d / "index.html").write_text(
+            head(p["title"], p["abstract"][:300], f"/papers/{p['slug']}/", f"{tags}<style>{CSS}</style>")
+            + f"<body><main>{NAV}{body}</main></body></html>", "utf-8")
+        items.append(f'<li><a href="{p["slug"]}/">{html.escape(p["title"])}</a>. Ashish Sinha, '
+                     f'{p["date"][:4]}. <a href="{p["slug"]}/{pdf_name}">PDF</a></li>')
+    (SITE / "papers" / "index.html").write_text(page(
+        "Papers â€” schemagate", "Reports and preprints on schemagate: text-to-SQL, schema selection and access control.",
+        "/papers/", "<h1>Papers</h1><ul>" + "".join(items) + "</ul>"), "utf-8")
 
 
 #: Each URL and the repo-relative source file(s) its content is rendered from.
@@ -397,6 +472,9 @@ PAGES = {
     "/cost/":               ["scripts/build_site.py"],
     "/vanna-alternative/":  ["docs/migrating-from-vanna.md"],
     "/text-to-sql-business-definitions/": ["docs/text-to-sql-business-definitions.md"],
+    "/papers/":             ["scripts/build_site.py"],
+    "/papers/let-the-model-run-the-query/": ["docs/papers/let_the_model_run_the_query.pdf"],
+    "/papers/access-controlled-text-to-sql/": ["docs/papers/schemagate_access_control.pdf"],
 }
 
 
@@ -510,6 +588,7 @@ Oracle 23ai VECTOR store.
 - Token cost table and calculator: {BASE}/cost/
 - Migrating from Vanna: {BASE}/vanna-alternative/
 - Why text-to-SQL gets business questions wrong, and what a glossary fixes (measured): {BASE}/text-to-sql-business-definitions/
+- Papers (preprints with PDFs): {BASE}/papers/
 - What was tested and what broke: {REPO}/blob/main/TESTING.md
 """, "utf-8")
 
@@ -520,7 +599,7 @@ def main() -> None:
     SITE.mkdir()
     build_index(); build_install(); build_benchmarks(); build_rbac(); build_local_models()
     build_langchain(); build_rls()
-    build_vanna(); build_definitions(); build_cost(); build_misc()
+    build_vanna(); build_definitions(); build_cost(); build_papers(); build_misc()
     for p in sorted(SITE.rglob("*")):
         if p.is_file():
             print(f"{p.stat().st_size:9,d}  {p.relative_to(SITE)}")

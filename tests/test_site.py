@@ -27,7 +27,8 @@ BUILD = ROOT / "scripts" / "build_site.py"
 
 PAGES = ["/", "/install/", "/benchmarks/", "/rbac-benchmark/", "/local-models/", "/langchain/",
          "/row-level-security/", "/cost/", "/vanna-alternative/",
-         "/text-to-sql-business-definitions/"]
+         "/text-to-sql-business-definitions/", "/papers/",
+         "/papers/let-the-model-run-the-query/", "/papers/access-controlled-text-to-sql/"]
 
 pytestmark = pytest.mark.skipif(not BUILD.is_file(), reason="no site builder in this tree")
 
