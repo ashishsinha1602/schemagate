@@ -21,6 +21,8 @@ Most text-to-SQL prompts carry the whole schema, and on a big database that is m
 >
 > [![Watch the 77-second demo of the hosted app: ask a database, an Excel file and a web page in plain English, with per-person access](https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/demo-video.png)](https://youtu.be/5kq7oHxFLQE)
 
+> **Putting an agent on your own warehouse?** We set schemagate up on your database, with your access rules, in two weeks for a fixed price: [schemagate.app/pilot](https://schemagate.app/pilot). Built by XMagnet.
+
 ![One question on a 1,201-object schema: the whole schema is 146,695 prompt tokens; schemagate sends 13 tables, including all 3 the query needs, in 1,796.](https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/token-savings.gif)
 
 <sub>Measured, not drawn: `python docs/media/make_token_gif.py` rebuilds it from the seeded 1,201-object fixture, counting with tiktoken's cl100k_base.</sub>
