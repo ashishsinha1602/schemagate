@@ -67,6 +67,7 @@ NAV = ('<nav><a href="/schemagate/">Demo</a><a href="/schemagate/install/">Insta
        '<a href="/schemagate/row-level-security/">Row-level security</a><a href="/schemagate/cost/">Cost</a>'
        '<a href="/schemagate/vanna-alternative/">Coming from Vanna</a>'
        '<a href="/schemagate/text-to-sql-business-definitions/">Business definitions</a>'
+       '<a href="/schemagate/papers/">Papers</a>'
        f'<a href="{REPO}">GitHub</a><a href="https://pypi.org/project/schemagate/">PyPI</a></nav>')
 
 
@@ -381,6 +382,80 @@ for(const i of ["tf","ts","q","p"])document.getElementById(i).oninput=r;r();
         "/cost/", body), "utf-8")
 
 
+#: Papers, each with its own landing page carrying the Highwire Press citation_* tags Google Scholar
+#: reads, and the PDF on the same site. Scholar has no submission form; its guidance for an individual
+#: author is to put the paper on their own site in this form. Zenodo holds the same PDFs under a DOI,
+#: but Scholar's crawl of Zenodo is slow and patchy. The abstract here is the paper's own, unedited.
+PAPERS = [
+    {"slug": "let-the-model-run-the-query",
+     "pdf": "docs/papers/Sinha_2026_Let_the_Model_Run_the_Query.pdf",
+     "title": "Let the Model Run the Query: A Short Report on Five BIRD Leaderboards",
+     "date": "2026/11/28", "doi": "10.5281/zenodo.24631044",
+     "abstract": ("I ran a frontier model through five benchmarks from the BIRD family: Mini-Dev (2026), "
+                  "LiveSQLBench-Large, BIRD-CRITIC Flash, BIRD-CRITIC PostgreSQL and Effi-SQL. Nothing here "
+                  "is a new model. On every board the method is the same simple idea: let the model run its "
+                  "SQL against a private copy of the database, look at what comes back, and fix it. With "
+                  "Claude Opus 5.5 that reaches 89.13 on Mini-Dev, listed first on BIRD's board. On the other "
+                  "four boards my own runs, scored with the benchmark authors' evaluators, come in above the "
+                  "current first entry on three and second on one. Those four are submitted and wait for the "
+                  "BIRD team's check, so I label them that way throughout. I also report what did not help: "
+                  "more reasoning effort, more attempts, and schema pruning on small databases."),
+     "note": ("Since this report was written, the BIRD team has scored both BIRD-CRITIC entries itself "
+              "(63.50 on Flash and 58.49 on PostgreSQL, each listed first) and reproduced the LiveSQLBench-Large "
+              "agent run (40.21, listed second).")},
+    {"slug": "access-controlled-text-to-sql",
+     "pdf": "docs/papers/schemagate_access_control.pdf",
+     "title": ("Access-Controlled Text-to-SQL Without Showing the Model the Restricted Schema: "
+               "Results on Two Public Benchmarks, and a Fail-Closed Bug They Exposed"),
+     "date": "2026/10/17", "doi": "10.5281/zenodo.23446210",
+     "abstract": ("Text-to-SQL systems deployed inside organisations must answer the questions a user may ask "
+                  "and refuse the ones they may not. We evaluate schemagate, an open-source library combining "
+                  "identity-scoped schema selection (restricted tables and columns never reach the prompt), a "
+                  "one-line notice that the caller's view is partial, and a scope check that refuses any "
+                  "generated query touching data outside the caller's grants. Scored by each benchmark's own "
+                  "protocol, it reaches AC-F1 90.1 on BIRD in the RBAC Text-to-SQL benchmark (best reported: "
+                  "88.1, same model) and refusal F1 0.984 on all 19,624 Spider-ACL records (best reported: "
+                  "0.933). No answered query read a table or column outside the caller's grants, verified "
+                  "independently. We also report negative results, including a fail-closed bug in the query "
+                  "check that silently refused valid SQL."),
+     "note": ""},
+]
+AUTHOR = "Sinha, Ashish"
+
+
+def build_papers() -> None:
+    """/papers/ and one landing page per paper. The citation_* tags are what Scholar's inclusion
+    guidelines ask for; the PDF sits next to the page so citation_pdf_url is on the same host."""
+    (SITE / "papers").mkdir(parents=True, exist_ok=True)
+    items = []
+    for p in PAPERS:
+        d = SITE / "papers" / p["slug"]
+        d.mkdir(parents=True, exist_ok=True)
+        pdf_name = f"{p['slug']}.pdf"
+        shutil.copy(ROOT / p["pdf"], d / pdf_name)
+        pdf_url = f"{BASE}/papers/{p['slug']}/{pdf_name}"
+        tags = "".join(f'<meta name="{k}" content="{html.escape(v)}">' for k, v in (
+            ("citation_title", p["title"]), ("citation_author", AUTHOR),
+            ("citation_publication_date", p["date"]), ("citation_online_date", p["date"]),
+            ("citation_technical_report_institution", "Zenodo"), ("citation_doi", p["doi"]),
+            ("citation_pdf_url", pdf_url), ("citation_abstract_html_url", f"{BASE}/papers/{p['slug']}/"),
+            ("dc.title", p["title"]), ("dc.creator", "Ashish Sinha")))
+        note = f'<p class="muted"><strong>Update.</strong> {html.escape(p["note"])}</p>' if p["note"] else ""
+        body = (f"<h1>{html.escape(p['title'])}</h1><p>Ashish Sinha &middot; {p['date'][:4]}</p>"
+                f'<p><a class="cta" href="{pdf_name}">PDF</a>'
+                f'<a href="https://doi.org/{p["doi"]}">doi:{p["doi"]}</a></p>'
+                f"<h2>Abstract</h2><p>{html.escape(p['abstract'])}</p>{note}"
+                f'<p class="muted">Code and data: <a href="{REPO}">{REPO}</a></p>')
+        (d / "index.html").write_text(
+            head(p["title"], p["abstract"][:300], f"/papers/{p['slug']}/", f"{tags}<style>{CSS}</style>")
+            + f"<body><main>{NAV}{body}</main></body></html>", "utf-8")
+        items.append(f'<li><a href="{p["slug"]}/">{html.escape(p["title"])}</a>. Ashish Sinha, '
+                     f'{p["date"][:4]}. <a href="{p["slug"]}/{pdf_name}">PDF</a></li>')
+    (SITE / "papers" / "index.html").write_text(page(
+        "Papers — schemagate", "Reports and preprints on schemagate: text-to-SQL, schema selection and access control.",
+        "/papers/", "<h1>Papers</h1><ul>" + "".join(items) + "</ul>"), "utf-8")
+
+
 #: Each URL and the repo-relative source file(s) its content is rendered from.
 #: <lastmod> in the sitemap is the newest commit touching those sources, so a
 #: dependency bump no longer announces that every page changed. Google
@@ -397,6 +472,9 @@ PAGES = {
     "/cost/":               ["scripts/build_site.py"],
     "/vanna-alternative/":  ["docs/migrating-from-vanna.md"],
     "/text-to-sql-business-definitions/": ["docs/text-to-sql-business-definitions.md"],
+    "/papers/":             ["scripts/build_site.py"],
+    "/papers/let-the-model-run-the-query/": ["docs/papers/Sinha_2026_Let_the_Model_Run_the_Query.pdf"],
+    "/papers/access-controlled-text-to-sql/": ["docs/papers/schemagate_access_control.pdf"],
 }
 
 
@@ -510,6 +588,7 @@ Oracle 23ai VECTOR store.
 - Token cost table and calculator: {BASE}/cost/
 - Migrating from Vanna: {BASE}/vanna-alternative/
 - Why text-to-SQL gets business questions wrong, and what a glossary fixes (measured): {BASE}/text-to-sql-business-definitions/
+- Papers (preprints with PDFs): {BASE}/papers/
 - What was tested and what broke: {REPO}/blob/main/TESTING.md
 """, "utf-8")
 
@@ -520,7 +599,7 @@ def main() -> None:
     SITE.mkdir()
     build_index(); build_install(); build_benchmarks(); build_rbac(); build_local_models()
     build_langchain(); build_rls()
-    build_vanna(); build_definitions(); build_cost(); build_misc()
+    build_vanna(); build_definitions(); build_cost(); build_papers(); build_misc()
     for p in sorted(SITE.rglob("*")):
         if p.is_file():
             print(f"{p.stat().st_size:9,d}  {p.relative_to(SITE)}")
