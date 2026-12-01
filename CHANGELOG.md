@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.22.0
 
 - **Fix: a very small `top_k` no longer loses the best-ranked table.** `select` gives one slot to the body
   channel's best hit and up to three to coverage, each displacing the weakest ranked pick once the budget is
