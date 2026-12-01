@@ -160,7 +160,7 @@ usual pair, as in the example above.
 
 ## Tested with
 
-`ai` 7.0.183, `@ai-sdk/mcp` 2.0.106, schemagate 1.20.0 from PyPI, Node 22,
+`ai` 7.0.183, `@ai-sdk/mcp` 2.0.106, schemagate 1.22.0 from PyPI, Node 22,
 on the bundled demo schema. The connection, the tool list, the identity pin
 and the `run_query` results in the table were run as shown; the
 `generateText` call needs your own model provider key.
