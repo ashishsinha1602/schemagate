@@ -140,3 +140,32 @@ All of these ran free on GitHub Actions:
   failed. With 1 worker the dry run scores 100.
 - `gemini-2.5-flash_oracle.json` (first run) and `gemini-2.5-flash_oracle_rules.json` (re-run) have each
   prediction with `repaired`, `declined` and `correct`. `*.evaluator.txt` is UniQL's summary output.
+
+## Misses with the wrong number of columns (2026-12-01)
+
+Asked on r/LLMDevs: how many of the misses return the wrong number of columns, and could a check catch
+them without the gold query? `benchmarks/uniql_oracle_column_shape.py` counts select-list items in the
+predicted and the gold SQL of the listed run (`gemini-3.8-flash_oracle_20261112.json`) with sqlglot.
+Nothing is executed and no model is called.
+
+| | questions | same count as gold | more columns | fewer columns | not countable (`SELECT *`) |
+|---|---|---|---|---|---|
+| misses | 538 | 452 | 31 | 53 | 2 |
+| correct | 996 | 996 | 0 | 0 | 0 |
+
+So 84 of the 538 misses differ from gold in column count, and no correct answer does. What a check
+could see from the SQL and the question alone, without gold:
+
+| | misses |
+|---|---|
+| the query joins columns with `\|\|` (a full name) where gold keeps them separate | 10 |
+| the extra column is the ORDER BY key | 2 |
+| the question asks for one value and the query returns an aggregate plus other columns | 2 |
+| nothing visible: which columns to return is a reading of the question | 70 |
+
+That is 14 of 84. The other 70 are judgment calls the question does not settle: "Which driver has the
+fastest lap time? Please give their forenames and surnames" has a gold that also returns the lap time;
+"Which users have the highest number of views?" has a gold that returns the id and the display name. A
+column-count check is therefore not a cheap win on this set. The one rule worth trying is "return name
+parts as separate columns", which covers 10 misses (0.65 points if every one then matched); it has not
+been run.

@@ -32,6 +32,10 @@ The run used a Claude Max subscription. At Anthropic list prices, Claude Code re
 - `report.txt`: the official evaluator output.
 - `code/`: the runner (`lsb_cc.py`), prompt builder (`lsb_agent.py`), table and knowledge selection (`lsb_select.py`) and the agent's SQL tool (`lsb_sql.py`). The database credentials in `lsb_sql.py` are LiveSQLBench's published defaults for its local Docker image.
 
+## What this run did not record
+
+Only the final SQL of each task was kept, not the agent's SQL calls on the way there. So this run cannot say how often the first query errored, how many executions a task took, or whether the final answer was tested before it was given. Since 2026-12-01 the runner records that: `lsb_cc.py` points `LSB_CALL_LOG` at `<out>/calls`, `lsb_sql.py` appends every call there (the SQL, error or row count, seconds), and `code/lsb_calls_summary.py <out> --report <report.txt>` prints the per-task numbers, split by passed and failed. The numbers will come with the next run; none exist for the 40.21% run.
+
 ## Reproduce
 
 Set up LiveSQLBench-Large-v1 locally (the `livesqlbench_postgresql_large_v1` Docker database and the task file with External Knowledge from the BIRD team), then:

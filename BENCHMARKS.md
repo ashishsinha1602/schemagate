@@ -1271,6 +1271,58 @@ model, not the fusion: `BAAI/bge-small-en-v1.5` (33M) scores 74.2 on this set
 as a vector channel alone in the same pipeline, above every model in the
 paper under 4B parameters.
 
+**Each channel on its own (2026-12-01).** Asked on r/LangChain: before tuning
+the fusion, score every channel alone on the same gold set and compare the
+curves. `benchmarks/channel_recall.py` ranks each database's tables by one
+channel at a time, built exactly as `select` builds it, and reports recall@k.
+These are the bare rankings, before the name boost and the other steps
+`select` applies after fusion, so they sit a little under the single-channel
+figures quoted above. Hashed embedder; the lexical channels do not depend on
+the embedder. The prose channel is silent: the benchmark gives no table
+descriptions.
+
+| recall@1 / @5 / @10 / @20 | BEAVER | LiveSQLBench | LiveSQLBench-Large |
+|---|---|---|---|
+| vector | 12.7 / 40.4 / 57.0 / 73.8 | 30.2 / 73.0 / 94.1 / 100.0 | 20.1 / 44.7 / 57.3 / 73.8 |
+| vector, all-MiniLM-L6-v2 | 14.0 / 42.0 / 54.4 / 70.4 | 33.9 / 80.4 / 96.8 / 100.0 | 20.9 / 55.3 / 69.8 / 83.7 |
+| body (name + column names, summed) | 15.3 / 45.2 / 64.1 / 78.6 | 24.3 / 46.8 / 49.8 / 50.0 | 9.2 / 20.3 / 30.9 / 45.9 |
+| name | 16.3 / 45.0 / 60.6 / 71.1 | 19.4 / 36.6 / 43.1 / 44.9 | 15.4 / 32.3 / 40.8 / 44.4 |
+| column (best single column) | 11.9 / 35.4 / 48.5 / 64.6 | 22.9 / 52.9 / 63.5 / 64.9 | 14.6 / 41.8 / 55.9 / 74.4 |
+| fused (`select(top_k=k)`, hashed) | 9.8 / 48.7 / 65.9 / 79.5 | 28.9 / 76.6 / 95.3 / 100.0 | 8.6 / 51.1 / 64.9 / 78.7 |
+
+Spider and BIRD are left out of the table: every channel but name is above 82
+at ten there, and the fusion is at 99 to 100.
+
+The curves do have different shapes, and not the same way on every set. On
+LiveSQLBench-Large the body channel is the odd one: 30.9 at ten where the
+vector and column channels reach 56 to 57, because its column names are codes
+and a readable table that shares a word wins. On BEAVER the same channel is the
+*best* single one (64.1 against 57.0 for the vector), because those questions
+are asked in the schema's own words. So there is no channel to drop everywhere.
+Fused recall@10 by the body channel's weight, hashed, everything else default:
+
+| body weight | Spider | BIRD | BEAVER | LiveSQLBench | LiveSQLBench-Large |
+|---|---|---|---|---|---|
+| 0 (dropped) | 100.0 | 99.2 | 65.2 | 95.1 | 66.8 |
+| 0.25 | 100.0 | 99.2 | 65.1 | 95.2 | 66.5 |
+| 0.5 (default) | 100.0 | 99.2 | 65.9 | 95.3 | 64.9 |
+| 1.0 | 100.0 | 99.2 | 65.6 | 95.3 | 63.0 |
+
+Dropping it gains 1.9 on LiveSQLBench-Large and loses 0.7 on BEAVER (209
+questions, so one or two questions). The default stays at 0.5; a catalog whose
+column names are codes can pass `lexical_weight=0`. No single channel beats the
+fusion at ten on any set, which was not true before 1.18.0.
+
+**Open: very small selections.** The fused row is one `select(top_k=k)` per k,
+not the top 20 cut down. At k=1 it is *below* every single channel on BEAVER
+(9.8 against 12.7 to 16.3) and on LiveSQLBench-Large (8.6 against 9.2 to 20.1),
+and at k=3 below the body and name channels on BEAVER (27.7 against 34.2 and
+36.2). The first table of a `top_k=20` selection scores 18.1 and 27.0 on the
+same two sets, so the ranking is right and the best-ranked table is being
+displaced when there are only one or three slots. The cause is not traced yet.
+Nobody runs text-to-SQL at `top_k=1`, and from k=5 up the fusion is ahead, but
+it is a real defect and is not fixed here.
+
 **The join graph (1.19.0, opt-in).** The table above is with `Catalog.join_weight = 0.25`. It is **off by
 default**: on `tests/bench.py`'s questions in business words, which share no vocabulary with the schema, it lifted
 the tables that join the first guesses over the right ones (clinical claims 46.7% -> 33.3%, claims warehouse

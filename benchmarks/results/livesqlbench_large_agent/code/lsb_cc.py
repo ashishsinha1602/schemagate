@@ -99,6 +99,7 @@ def main():
     trace = open(out / "trace.jsonl", "a", encoding="utf-8")
     preds = open(pred_path, "a", encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # subscription login only
+    env["LSB_CALL_LOG"] = str((out / "calls").resolve())   # lsb_sql.py appends every SQL call here, per task
     stop = {"why": None}
 
     def get_db(name):
@@ -143,6 +144,7 @@ def main():
             trace.write(json.dumps({"id": iid, "tables": sorted(sel), "turns": res.get("num_turns"),
                                     "list_cost_usd": res.get("total_cost_usd"), "denials": res.get("permission_denials"),
                                     "is_error": res.get("is_error"), "subtype": res.get("subtype"),
+                                    "usage": res.get("usage"),
                                     "result": text[-3000:], "secs": round(time.time() - t0, 1)},
                                    ensure_ascii=False, default=str) + "\n")
             trace.flush()
