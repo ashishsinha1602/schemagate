@@ -44,4 +44,4 @@ Over stdio the server believes the `principal` and `roles` the client sends. It
 limits what the model is shown; it is not authentication. For a shared HTTP
 deployment, use the OAuth mode described in the main README.
 
-Apache-2.0.
+FSL-1.1-ALv2.

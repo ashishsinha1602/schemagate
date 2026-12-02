@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Let a model make the final choice, after the maths has narrowed the field.
 
 Selection on identifiers is strong when the question shares vocabulary with

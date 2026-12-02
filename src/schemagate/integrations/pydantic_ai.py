@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Pydantic AI capability over an schemagate catalog.
 
 Gives a text-to-SQL agent one tool, ``select_schema(question)``, that returns only the tables the

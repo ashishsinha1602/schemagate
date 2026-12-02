@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Does a glossary make the SQL *correct*, not just the tables right? A schema with planted definitions.
 
 Suggested in review on dev.to: BIRD's evidence is mostly one-off formulas, so it can show whether a

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Answer a question in steps instead of in one shot.
 
 `answer.generate_sql` asks once and runs what comes back. That is the right

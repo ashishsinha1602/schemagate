@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """run_query and a query hidden in a string the database runs (GHSA-r77g-5v43-wh54).
 
 Both gates read table names from the statement's syntax, and both empty string

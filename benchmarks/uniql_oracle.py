@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """schemagate on UniQL's Oracle dialect (1,534 BIRD dev questions), scored by UniQL's own evaluator.
 
 UniQL (github.com/JerryGao818/UniQL) translates BIRD dev into 16 SQL dialects; its Oracle data is

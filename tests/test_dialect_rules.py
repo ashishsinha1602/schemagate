@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Per-dialect rules in the SQL prompt: Oracle gets the rules its first queries broke; others are unchanged."""
 from schemagate.answer import DIALECT_RULES, SYSTEM, generate_sql, sql_prompt
 

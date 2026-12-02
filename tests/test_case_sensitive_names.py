@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """A case-sensitive name reaches the model in the quotes SQL needs.
 
 On Oracle, SQLAlchemy reports a table stored as FRPM and one created as "frpm" with the same

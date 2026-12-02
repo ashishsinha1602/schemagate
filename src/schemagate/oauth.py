@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """OAuth 2.1 for the MCP server's HTTP transports: identity from a signed token, not from the client.
 
 Without this, ``principal`` and ``roles`` are whatever the client sends, so the HTTP transport is only

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """schemagate in front of jev4pg's catalogue: each caller's datasets shrink to what they may read.
 
 The dataset records below copy jev4pg's own shape (sdd/generic/catalog.py `Catalog.list`,

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """A golden question set for *your* schema, with no labels and no model.
 
 `schemagate certify URL` proves schemagate on an engine with a fixture it

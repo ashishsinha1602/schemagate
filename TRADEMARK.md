@@ -1,10 +1,11 @@
 # The schemagate name
 
-The **code** in this repository is Apache-2.0. Take it, fork it, sell what you
-build with it — that is what the licence is for, and nothing below narrows it.
+The **code** in this repository is FSL-1.1-ALv2 from 1.23.0 (Apache-2.0 for 1.22.0 and
+earlier). Use it and build with it — that is what the licence is for, and nothing below narrows it.
 
-The **name** is separate. Section 6 of the Apache Licence grants no rights to
-a project's trade names or trademarks, and this file says what that means in
+The **name** is separate. The licence grants no rights to
+the project's trade names or trademarks (FSL-1.1-ALv2's Trademarks clause; section 6 of
+Apache-2.0 for older releases), and this file says what that means in
 practice, so nobody has to guess.
 
 "schemagate" and the schemagate logo are trademarks of Ashish Sinha.

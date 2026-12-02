@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """schemagate end to end on Spider 2.0-lite's BigQuery and Snowflake questions, in the leaderboard's format.
 
 Spider 2.0-lite has 547 questions: 135 on SQLite (`benchmarks/spider2_local.py`), 205 on BigQuery (`bq*`,

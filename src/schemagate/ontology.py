@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """The organisation's vocabulary, as concepts the catalog can use.
 
 A concept is a business idea with the words people use for it, the objects or

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Persistent Store backed by Oracle Database 23ai native VECTOR.
 
 Why 23ai and not a BLOB of floats: ``VECTOR`` is a first-class type with

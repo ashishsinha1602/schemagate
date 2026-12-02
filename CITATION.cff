@@ -7,6 +7,6 @@ authors:
     given-names: Ashish
 version: 1.22.0
 date-released: 2026-12-01
-license: Apache-2.0
+license: FSL-1.1-ALv2
 repository-code: "https://github.com/ashishsinha1602/schemagate"
 url: "https://ashishsinha1602.github.io/schemagate/"

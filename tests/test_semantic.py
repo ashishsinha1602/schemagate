@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Semantic operators: a model reads a text column of rows the caller may already read.
 
 The library functions, then the MCP tool: off by default, refused without a model, and always

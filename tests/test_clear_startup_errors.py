@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Two startup errors that used to send people the wrong way, found by a clean-install check.
 
 - On Python 3.9 the `mcp` extra installs without the MCP SDK (which needs 3.10+), so

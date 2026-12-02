@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """schemagate on BIRD Mini-Dev (500 questions; SQLite, PostgreSQL or MySQL), scored by BIRD's own evaluator.
 
 Writes a predictions file in Mini-Dev's format ({"<index>": "<sql>\\t----- bird -----\\t<db_id>"}) that

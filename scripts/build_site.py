@@ -103,7 +103,7 @@ def head(title: str, desc: str, path: str, extra: str = "") -> str:
         "@context": "https://schema.org", "@type": "SoftwareApplication",
         "name": "schemagate", "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Any", "url": BASE, "downloadUrl": "https://pypi.org/project/schemagate/",
-        "codeRepository": REPO, "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "codeRepository": REPO, "license": "https://fsl.software/FSL-1.1-ALv2.template.md",
         "author": {"@type": "Person", "name": "Ashish Sinha"}, "description": DESC,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
     }
@@ -258,7 +258,7 @@ def build_install() -> None:
     v = version()
     body = f"""
 <h1>Install schemagate</h1>
-<p class="muted">Apache-2.0. One required dependency (SQLAlchemy). No API key for the part
+<p class="muted">FSL-1.1-ALv2. One required dependency (SQLAlchemy). No API key for the part
 that selects tables &mdash; that is BM25 plus a hashed embedder, and it runs offline.</p>
 
 <h2>Docker &mdash; nothing to install but Docker</h2>
@@ -339,7 +339,7 @@ machine, a server you already run, or a chat window you have open anyway &mdash;
     (SITE / "install" / "index.html").write_text(page(
         "Install schemagate â€” Docker, pip, or an OCI stack",
         f"Three ways to run schemagate: pip, a Docker image, or a one-click Oracle Cloud "
-        f"stack. Version {v}, Apache-2.0, one dependency, no API key needed to select tables.",
+        f"stack. Version {v}, FSL-1.1-ALv2, one dependency, no API key needed to select tables.",
         "/install/", body), "utf-8")
 
 
@@ -568,7 +568,7 @@ def build_misc() -> None:
 
 > {DESC}
 
-schemagate is an open-source Python library (Apache-2.0, by Ashish Sinha) for text-to-SQL and NL2SQL
+schemagate is a source-available Python library (FSL-1.1-ALv2, by Ashish Sinha) for text-to-SQL and NL2SQL
 systems. Given a question and a caller identity, it returns the handful of tables and views the model
 needs, with every object the caller may not read removed before ranking, plus the DDL fragment for the
 prompt. It reflects any SQLAlchemy database (Oracle, PostgreSQL, SQL Server, MySQL, SQLite), needs no

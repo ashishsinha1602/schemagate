@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """SCHEMAGATE_CATALOG_MAX_AGE: a bounded window for stale permissions, failing closed.
 
 The server reads permissions when it builds its catalogue: restrictions from the config file and,

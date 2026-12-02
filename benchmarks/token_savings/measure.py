@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Prompt tokens with and without schemagate, on public benchmarks.
 
     python benchmarks/token_savings/measure.py --bird <BIRD dev dir> --spider2 <spider2-lite dir> \

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """UniQL Oracle misses: how many return the wrong number of columns, and can that be seen without gold?
 
 Suggested on r/LLMDevs: before chasing "right shape, wrong values", check the misses whose result has

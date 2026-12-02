@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """GHSA-5fcm-hgr8-hff5: a web page must not be able to drive a local Studio.
 
 A loopback bind keeps other machines out, not other pages in the user's

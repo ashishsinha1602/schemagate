@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """schemagate on Spider-ACL / BIRD-ACL (Klisura et al., "Role-Conditioned Refusals", EACL 2026).
 
     github.com/klisura-code/LLM-Access-Control-Datasets

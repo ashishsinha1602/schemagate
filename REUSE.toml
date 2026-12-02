@@ -3,13 +3,13 @@ SPDX-PackageName = "schemagate"
 SPDX-PackageSupplier = "Ashish Sinha <https://github.com/ashishsinha1602>"
 SPDX-PackageDownloadLocation = "https://github.com/ashishsinha1602/schemagate"
 
-# Everything in the repository is schemagate's own work under Apache-2.0,
+# Everything in the repository is schemagate's own work under FSL-1.1-ALv2 (from 1.23.0),
 # except the two files below that carry third-party code.
 [[annotations]]
 path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Ashish Sinha"
-SPDX-License-Identifier = "Apache-2.0"
+SPDX-License-Identifier = "FSL-1.1-ALv2"
 
 # blakejs 1.2.1 (BLAKE2b) by DC (dcposch), CC0-1.0, bundled for the browser.
 [[annotations]]
@@ -23,7 +23,7 @@ SPDX-License-Identifier = "CC0-1.0"
 path = ["src/schemagate/studio.html", "studio/studio.html"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Ashish Sinha", "2017 DC <https://github.com/dcposch/blakejs>"]
-SPDX-License-Identifier = "Apache-2.0 AND CC0-1.0"
+SPDX-License-Identifier = "FSL-1.1-ALv2 AND CC0-1.0"
 
 # Generated from the MCP registry's OpenAPI spec, used as a test fixture.
 # That project is moving from MIT to Apache-2.0, so both are declared.

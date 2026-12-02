@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Licence: FSL-1.1-ALv2 from the next release.** schemagate moves from Apache-2.0 to the Functional
+  Source License 1.1 with an Apache-2.0 future licence. You may use, change and redistribute it for any
+  purpose except a Competing Use (offering it, or something substantially similar, as a commercial
+  product or service); internal use, research, education and building your own applications on it are
+  all permitted. Each release becomes Apache-2.0 on its second anniversary. Versions 1.22.0 and earlier
+  stay Apache-2.0. Commercial licences: support@schemagate.app.
+
 ## 1.22.0
 
 - **Fix: a very small `top_k` no longer loses the best-ranked table.** `select` gives one slot to the body

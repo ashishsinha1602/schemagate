@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """LangChain retriever over an schemagate catalog.
 
 Drop-in for any LangChain chain that takes a retriever. Each selected object

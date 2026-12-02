@@ -1,7 +1,7 @@
 ---
 name: schemagate-sql
 description: Answer questions about data in a SQL database through the schemagate MCP server, using only the tables and columns the caller may read. Use when the user asks a question that needs a query against a database schemagate is connected to.
-license: Apache-2.0
+license: FSL-1.1-ALv2
 ---
 
 # Querying a database through schemagate

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Business rules: the knowledge a schema does not carry.
 
 "Our fiscal year starts 1 July", "always leave out the test tenant",

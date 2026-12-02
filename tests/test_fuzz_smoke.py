@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """The fuzz harness runs in ordinary CI too, without atheris, so it cannot rot.
 
 It feeds generated SQL through run_query's gate and executes whatever passes;

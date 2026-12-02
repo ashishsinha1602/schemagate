@@ -7,8 +7,8 @@ name = "schemagate"
 version = "1.22.0"
 description = "91% fewer schema tokens for text-to-SQL: send the model only the tables the question needs and the caller may read. PostgreSQL, MySQL, SQL Server, Oracle, SQLite; LangChain, LlamaIndex, MCP."
 readme = "README.md"
-license = "Apache-2.0"
-# Apache-2.0 section 4(d): a NOTICE file travels with every redistribution.
+license = "FSL-1.1-ALv2"
+# FSL-1.1-ALv2 from 1.23.0 (1.22.0 and earlier: Apache-2.0); the NOTICE travels with every copy.
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 authors = [{name = "Ashish Sinha"}]
@@ -26,7 +26,7 @@ classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Intended Audience :: Information Technology",
-  "License :: OSI Approved :: Apache Software License",
+  "License :: Other/Proprietary License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",

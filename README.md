@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/schemagate.svg)](https://pypi.org/project/schemagate/)
 [![Python](https://img.shields.io/pypi/pyversions/schemagate.svg)](https://pypi.org/project/schemagate/)
 [![CI](https://github.com/ashishsinha1602/schemagate/actions/workflows/ci.yml/badge.svg)](https://github.com/ashishsinha1602/schemagate/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-blue.svg)](LICENSE)
 [![Patent pending: US 64/183,987](https://img.shields.io/badge/patent-pending%20(US%2064%2F183%2C987)-555555)](#status)
 [![BIRD hidden test set: 74.34 EX](https://img.shields.io/badge/BIRD%20test-74.34%20EX-0F7B6C)](https://bird-bench.github.io/)
 [![UniQL Oracle: 63.7% first try](https://img.shields.io/badge/UniQL%20Oracle-63.7%25%20first%20try-C74634)](benchmarks/results/uniql_oracle/README.md)
@@ -1519,11 +1519,11 @@ so cached or persisted vectors stay valid. That one is enforced by a test that
 runs the embedder in fresh subprocesses under different `PYTHONHASHSEED`
 values, because it was broken once and nothing else caught it.
 
-Apache-2.0. Ashish Sinha.
+FSL-1.1-ALv2 (Functional Source License) from 1.23.0: use it freely, including commercially, but not to offer a competing product or service; each release becomes Apache-2.0 two years after it ships. Versions 1.22.0 and earlier remain Apache-2.0. Commercial licence: support@schemagate.app. Ashish Sinha.
 
 Support: [GitHub issues](https://github.com/ashishsinha1602/schemagate/issues) or
 support@schemagate.app. Privacy policy: [schemagate.app/privacy](https://schemagate.app/privacy)
 (the library and MCP server talk to your database, and to a model provider only if you configure one).
 
 Patent pending: US provisional application 64/183,987, filed 25 October 2026. Use of this code is
-licensed under Apache-2.0, including the patent licence in its section 3.
+licensed under FSL-1.1-ALv2, which includes a patent licence for permitted uses (1.22.0 and earlier: Apache-2.0, section 3).

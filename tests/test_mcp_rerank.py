@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """SCHEMAGATE_MCP_RERANK: the MCP server's select_schema reranks with its configured model.
 
 Off unless set; set without a model, the server refuses to start. On, the model only reorders the

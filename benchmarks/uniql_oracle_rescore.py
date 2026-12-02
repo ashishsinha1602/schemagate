@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """UniQL on Oracle, last step: score again the questions the database refused to connect for.
 
 UniQL's evaluator opens fresh Oracle connections for every question. On Oracle Free a long run can

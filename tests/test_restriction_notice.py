@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """A caller who sees part of the database is told so -- that, never what.
 
 On the RBAC Text-to-SQL benchmark a model given only the columns a role may read

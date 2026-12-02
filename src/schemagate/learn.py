@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Learn from SQL that ran: the tool gets better the more it is used.
 
 A question that was answered correctly once is the best evidence there is

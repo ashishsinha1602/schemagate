@@ -1,7 +1,7 @@
 ---
 name: schemagate-sql
 description: 'Answer questions about data in a large SQL database through the schemagate MCP server, which sends the model only the tables a question needs (about 91% fewer schema tokens on 50+ table databases) and only the ones the caller may read. 74.34 execution accuracy on the BIRD text-to-SQL hidden test set. Use when the user asks a question that needs a query against PostgreSQL, MySQL, SQLite, SQL Server, Oracle, Snowflake, BigQuery or DuckDB.'
-license: Apache-2.0
+license: FSL-1.1-ALv2
 ---
 
 # Querying a database through schemagate
@@ -27,7 +27,7 @@ user must not see. schemagate is the selection layer that does that part.
   and any object outside the caller's scope.
 - **Used in agent frameworks.** Listed in LangChain's retriever integrations
   (`langchain-schemagate`); also a LlamaIndex retriever and an entry in the
-  official MCP Registry. Apache-2.0.
+  official MCP Registry. FSL-1.1-ALv2.
 
 ## Setup
 

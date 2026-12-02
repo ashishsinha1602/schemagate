@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Zero-overlap bridge tables: does the selection contain the join path, or only the obvious tables?
 
 Suggested on r/LangChain: finding the two business tables is not enough if the selected DDL omits the

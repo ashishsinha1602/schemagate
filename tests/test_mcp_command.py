@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """The `schemagate-mcp` command: its options, and how it fails when it cannot start.
 
 The end-to-end check (a wheel installed in a clean environment, started through

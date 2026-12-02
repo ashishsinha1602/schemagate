@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Read SQL text the way the database will: where strings, quoted names and comments start and end.
 
 Every safety check here looks at the statement with string literals emptied and comments removed,

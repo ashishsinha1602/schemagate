@@ -58,4 +58,4 @@ start the server with `SCHEMAGATE_MCP_SEMANTIC=1` or `SCHEMAGATE_MCP_DEEP=1`;
 this plugin sets neither. The plugin's author runs no service and receives no
 data.
 
-Apache-2.0.
+FSL-1.1-ALv2.

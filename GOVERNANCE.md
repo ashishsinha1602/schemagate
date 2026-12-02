@@ -26,8 +26,8 @@ this file will say so.
 The code, issues, releases and CI live on GitHub, and everything needed to
 build and publish a release is in this repository: releases are built and
 published by GitHub Actions through PyPI trusted publishing, so no personal
-token is required to ship one. The licence (Apache-2.0) lets anyone fork and
-continue the project.
+token is required to ship one. Every release becomes Apache-2.0 two years after it ships (FSL-1.1-ALv2's
+future licence), so the project can always be continued.
 
 The project currently has a single maintainer, so its "bus factor" is one. To
 remove that, the plan is to add a second maintainer with admin rights on the

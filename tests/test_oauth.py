@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """OAuth on the HTTP transport: identity comes from a verified token, never from the client.
 
 The unit tests check the verifier and the request rewrite. The end-to-end test starts the real

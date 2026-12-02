@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """gemini-extension.json has to follow the package, like server.json does.
 
 Google's gallery (geminicli.com/extensions) crawls the repository root for

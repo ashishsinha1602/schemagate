@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """UniQL on Oracle, step 0: is the data there? Runs every Oracle gold query once. No model is called.
 
 UniQL (github.com/JerryGao818/UniQL) translates BIRD dev's 1,534 questions into 16 SQL dialects. Its

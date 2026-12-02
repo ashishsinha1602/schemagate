@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """run_query's scope check reads SQL with a real parser as well as its patterns.
 
 Three bypasses in one week were each a dialect's own way of writing a name the pattern readers

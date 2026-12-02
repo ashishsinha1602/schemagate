@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Catalog configuration that lives outside your code.
 
 A JSON file with up to eight blocks; every block is optional (``"rules": "rules.md"`` names a

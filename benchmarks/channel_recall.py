@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Recall curves per retrieval channel, on the gold set `schema_retrieval.py` uses.
 
 Suggested on r/LangChain: before tuning rank fusion, score each channel alone on the same gold set

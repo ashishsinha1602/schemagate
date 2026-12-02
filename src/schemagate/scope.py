@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """The scope check ``run_query`` enforces, usable on any catalog and any database.
 
 ``check_scope(catalog, sql, principal, dialect)`` returns None when ``sql`` reads

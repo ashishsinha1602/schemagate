@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Draws docs/media/token-savings.gif: one question, the whole schema vs what schemagate sends.
 
     python docs/media/make_token_gif.py        (needs Pillow and tiktoken)

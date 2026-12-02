@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Catalogue max age against a real database server: a GRANT and a REVOKE in the database reach the server
 within SCHEMAGATE_CATALOG_MAX_AGE, and when the server can no longer read the database it refuses instead of
 answering from the old permissions, then recovers.

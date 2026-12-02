@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Per-caller access control for jev4pg (github.com/Sheltercosmo/jev4pg).
 
 jev4pg plans and validates SQL from one catalogue per tenant: every user of a tenant sees every

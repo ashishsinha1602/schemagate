@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """No automatic path may leave an object or column with an empty role list.
 
 `models.allowed` reads an empty role list as "no restriction", so writing one

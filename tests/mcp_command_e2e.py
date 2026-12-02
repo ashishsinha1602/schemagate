@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """`schemagate-mcp` end to end against a real database server, the way a user starts it.
 
 Run by .github/workflows/mcp-e2e.yml once per engine (postgres, mysql, mssql, oracle). Not a pytest

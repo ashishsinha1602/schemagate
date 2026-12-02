@@ -8,6 +8,6 @@
   },
   "homepage": "https://github.com/ashishsinha1602/schemagate",
   "repository": "https://github.com/ashishsinha1602/schemagate",
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "keywords": ["text-to-sql", "sql", "database", "mcp", "schema", "tokens", "postgresql", "access-control"]
 }

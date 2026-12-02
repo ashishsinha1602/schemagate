@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Semantic operators: questions about what is *inside* text, over rows the caller may already read.
 
 SQL answers "how many complaints were filed in March". It cannot answer "which complaints are about

@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Draws docs/media/icon.svg and icon.png: a grid of tables, a gate, and the few that pass.
 
     python docs/media/make_icon.py        (needs Pillow for the PNG)

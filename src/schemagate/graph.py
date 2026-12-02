@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """The schema as a property graph, built from what the database already says.
 
 Nodes carry a label and properties: ``Table``, ``View``, ``Endpoint``, ``Column``,

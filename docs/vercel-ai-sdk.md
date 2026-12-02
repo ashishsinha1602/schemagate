@@ -176,7 +176,7 @@ sending the full schema. Method and raw outputs:
 
 ## References
 
-- [schemagate on GitHub](https://github.com/ashishsinha1602/schemagate) (Apache-2.0)
+- [schemagate on GitHub](https://github.com/ashishsinha1602/schemagate) (FSL-1.1-ALv2)
 - [schemagate on PyPI](https://pypi.org/project/schemagate/)
 - [AI SDK: Model Context Protocol](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools)
 - Using LangChain instead? [langchain-schemagate](https://pypi.org/project/langchain-schemagate/) is a LangChain retriever over the same selection.

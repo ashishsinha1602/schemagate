@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """Real agent runs, no paid model: `TestModel` calls the tool, and `FunctionModel` plays a model that
 asks for the tool and then reads what came back. The catalogue and the selection are real."""
 import json

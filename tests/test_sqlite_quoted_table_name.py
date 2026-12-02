@@ -1,4 +1,4 @@
-# Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
+# Copyright 2026 Ashish Sinha. Licensed under FSL-1.1-ALv2; see LICENSE.
 """run_query and a table named with a single-quoted string.
 
 SQLite reads a single-quoted string as an identifier where only an identifier

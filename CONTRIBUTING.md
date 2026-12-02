@@ -87,7 +87,7 @@ which appends
 That is the [Developer Certificate of Origin](https://developercertificate.org/)
 1.1 -- the same one the kernel and Docker use. It says you wrote the patch, or
 have the right to submit it, and that you are happy for it to ship under the
-Apache-2.0 licence in `LICENSE`.
+licence in `LICENSE` (FSL-1.1-ALv2).
 
 There is no CLA, and you keep the copyright in what you write. The sign-off is
 asked for because without it nobody can tell later whether a contribution was
