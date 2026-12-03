@@ -74,6 +74,7 @@ import inspect
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Tuple
@@ -1862,7 +1863,13 @@ def main(argv: Optional[List[str]] = None) -> None:
                                   "(overrides SCHEMAGATE_DATABASE_URL; keep passwords in that variable instead)")
     ap.add_argument("--config", help="JSON file with restrictions and hints (overrides SCHEMAGATE_CATALOG_CONFIG)")
     ap.add_argument("--version", action="version", version=f"schemagate {__version__}")
-    a = ap.parse_args(argv)
+    # A registry entry for `python -m schemagate.mcp_server` carries those two words as package arguments,
+    # and a uvx-style client appends them to this command instead: `uvx schemagate-mcp -m
+    # schemagate.mcp_server`. They name this very module, so they are skipped rather than refused.
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args[:2] == ["-m", "schemagate.mcp_server"]:
+        args = args[2:]
+    a = ap.parse_args(args)
     if a.url:
         os.environ["SCHEMAGATE_DATABASE_URL"] = a.url
     if a.config:

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.22.1
+
+- **Fix: one-click install from the MCP registries.** The registry entry told clients to run
+  `python -m schemagate.mcp_server` after installing `schemagate`, which lacks the MCP extra, and a client that
+  installs with `uvx` ran the `schemagate` CLI instead of the server. A new companion package,
+  `schemagate-mcp`, installs `schemagate[mcp]` at the same version and provides the `schemagate-mcp` command;
+  `server.json` lists it first (`uvx schemagate-mcp`), so GitHub's MCP registry, VS Code and other one-click
+  clients start the server directly. The `python -m schemagate.mcp_server` entry is kept and now installs
+  `schemagate-mcp` too, so a client that picks it gets the MCP extra whichever way it installs. A uvx-style
+  client composes that entry as `uvx schemagate-mcp -m schemagate.mcp_server`, so the server command now skips
+  a leading `-m schemagate.mcp_server` (any other unknown argument is still refused). Measured: all six ways
+  a client can start the server from the registry entry pass the same 15 MCP checks. No other change to the
+  library, the CLI, the Docker image or any API.
+
 ## 1.22.0
 
 - **Fix: a very small `top_k` no longer loses the best-ranked table.** `select` gives one slot to the body
