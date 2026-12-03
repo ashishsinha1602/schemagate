@@ -77,6 +77,13 @@ def engine_from_url(url: str, **kwargs):
     """
     from sqlalchemy import create_engine
 
+    if isinstance(url, str):
+        # `postgres://` (what Heroku, Supabase, Render and Neon hand out), `mysql://`, `mariadb://` and
+        # `sqlserver://` failed here with every driver installed: SQLAlchemy has no `postgres` dialect and
+        # defaults `mysql` to MySQLdb, which no extra installs. Map the bare schemes onto the drivers the
+        # extras do install; a URL that names its driver is left alone.
+        from .connect import with_installed_driver
+        url = with_installed_driver(url)
     env_args = connect_args_from_env()
     if env_args:
         merged = dict(env_args)

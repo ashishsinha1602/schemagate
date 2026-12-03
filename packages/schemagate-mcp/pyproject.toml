@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.22.4"
+version = "1.23.0"
 description = "One-command install of the schemagate MCP server, with every database driver and model SDK."
 readme = "README.md"
 license = "Apache-2.0"
@@ -16,7 +16,7 @@ authors = [{name = "Ashish Sinha"}]
 # package stays one dependency; this is the one-command server install. It adds no code: the
 # `schemagate-mcp` command is the core package's server entry point.
 dependencies = [
-  "schemagate[all]==1.22.4",
+  "schemagate[all]==1.23.0",
   "pymssql>=2.3",
   "duckdb-engine>=0.13",
   "snowflake-sqlalchemy>=1.7",

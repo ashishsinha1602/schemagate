@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.23.0
+
+- **Connect without writing a URL.** The registry install form (VS Code, GitHub's MCP Registry) now asks for the
+  database type from a pick list (`demo` first, so pressing Enter through the form works), then host, port, user,
+  password and database, plus an options field for Databricks' `http_path` or Snowflake's warehouse. The server
+  builds the URL with SQLAlchemy's `URL.create`, so a password with `@`, `/`, `:` or `#` is typed as it is. The
+  same fields work anywhere as `SCHEMAGATE_DB_TYPE`, `_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_NAME`, `_OPTIONS`;
+  `SCHEMAGATE_DATABASE_URL` still works and wins when both are set. An Oracle Autonomous Database takes its whole
+  connect string in the database field; Databricks takes the workspace host, a personal access token and the
+  warehouse path. This is the pattern Bytebase DBHub, ClickHouse and Google's MCP Toolbox use.
+- **Reuse an Oracle connection saved in SQL Developer for VS Code or SQLcl.** `SCHEMAGATE_DB_CONNECTION` (an
+  install prompt) takes the connection's name; host, port, service or connect string and user are read from its
+  `dbtools.properties` in the shared store (`%APPDATA%\DBTools`, `~/.dbtools`, or `SCHEMAGATE_DBTOOLS_HOME`).
+  Basic, custom JDBC URL, Easy Connect and full-descriptor (Autonomous Database) connections work; OCI-profile and
+  proxy connections are refused with a reason. The password is still typed once: the saved one is in an Oracle
+  auto-login wallet whose format is undocumented and that python-oracledb cannot log in from, and decoding it
+  would mean depending on a reverse-engineered format.
+- **Fix: `postgres://`, `mysql://`, `mariadb://` and `sqlserver://` URLs failed with every driver installed.**
+  SQLAlchemy has no `postgres` dialect (the scheme Heroku, Supabase, Render and Neon hand out), defaults `mysql` to
+  MySQLdb, which no extra installs, and has no `sqlserver` scheme; `mysql://` even said to install
+  `schemagate[mysql]`, which was installed. A bare scheme now uses a driver that is installed (psycopg or psycopg2,
+  MySQLdb or PyMySQL, pymssql or pyodbc); a URL that names its driver is left alone.
+- **The registry entry has a title, `schemagate`**, for listings that show it instead of the owner and repository
+  name.
+
 ## 1.22.4
 
 - **Fix: the server no longer exits when grant scoping is on for an engine without a grant reader.** 1.22.3 added

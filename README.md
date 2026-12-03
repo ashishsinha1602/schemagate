@@ -254,12 +254,35 @@ SCHEMAGATE_DATABASE_URL=postgresql://user:pw@host/db \
 SCHEMAGATE_RESTRICT_FROM_GRANTS=1 uvx schemagate-mcp            # your database, scoped by its own GRANTs
 ```
 
-**From GitHub's MCP Registry or VS Code:** click Install, then answer the prompts: your database URL (or `demo`),
-and `SCHEMAGATE_RESTRICT_FROM_GRANTS` (default `0`; set `1` to scope every answer by the database's own table and
-column grants on PostgreSQL, MySQL, Oracle and Databricks -- worth it when your client sends each user's identity,
-since a caller without one then sees only what is granted to everyone). In VS Code the server gallery is under
-Extensions → `@mcp` → Browse, with
-`chat.mcp.gallery.enabled` on. Python package managers: `pip install schemagate-mcp`, then `schemagate-mcp`.
+**From GitHub's MCP Registry or VS Code:** click Install and fill in the form. No URL to write:
+
+| Prompt | What to type |
+|---|---|
+| Database type | pick from the list: `demo` (a built-in sample, nothing else to fill in), `postgresql`, `mysql`, `mssql`, `oracle`, `sqlite`, `duckdb`, `snowflake`, `databricks`, `bigquery` |
+| Host, Port | the server's name and port; leave the port empty for the usual one |
+| User, Password | a read-only user is best. Type the password as it is: `@`, `/`, `:` need no encoding |
+| Database | the database name. Oracle: service name, or the whole connect string of an Autonomous Database. SQLite / DuckDB: the file path. Databricks: `catalog` or `catalog.schema`. BigQuery: the dataset |
+| Saved Oracle connection | Oracle only: the name of a connection you already saved in Oracle SQL Developer for VS Code or SQLcl. Host, port, service and user come from it; type its password in the password field (the saved one sits in an Oracle wallet that only Oracle's tools open) |
+| Options | only some databases: Databricks `http_path=/sql/1.0/warehouses/<id>`, Snowflake `warehouse=WH&role=R` |
+| Database URL | leave empty, or paste a full SQLAlchemy URL to use instead of the fields |
+| Restrict from grants | `0`. Set `1` to scope every answer by the database's own table and column grants on PostgreSQL, MySQL, Oracle and Databricks, when your client sends each user's identity |
+
+| Database | Host | User / Password | Database | Options |
+|---|---|---|---|---|
+| PostgreSQL, MySQL, SQL Server | `db.example.com` | your login | `sales` | |
+| Oracle | `dbhost` | your login | `FREEPDB1` (service) | |
+| Oracle Autonomous DB | empty | `ADMIN` / your password | `(description=...)` from the console's connection strings | |
+| Databricks | `dbc-xxxx.cloud.databricks.com` | empty / a personal access token | `samples.tpch` | `http_path=/sql/1.0/warehouses/<id>` |
+| Snowflake | `orgname-account` | your login | `DB/SCHEMA` | `warehouse=WH` |
+| BigQuery | your project id | empty (uses `GOOGLE_APPLICATION_CREDENTIALS`) | the dataset | |
+
+The same fields work anywhere as environment variables: `SCHEMAGATE_DB_TYPE`, `SCHEMAGATE_DB_HOST`,
+`SCHEMAGATE_DB_PORT`, `SCHEMAGATE_DB_USER`, `SCHEMAGATE_DB_PASSWORD`, `SCHEMAGATE_DB_NAME`, `SCHEMAGATE_DB_OPTIONS`,
+`SCHEMAGATE_DB_CONNECTION` (saved connections are read from `%APPDATA%\DBTools` or `~/.dbtools`, or
+`SCHEMAGATE_DBTOOLS_HOME`).
+`SCHEMAGATE_DATABASE_URL` wins when both are set. In VS Code the server gallery is under Extensions → `@mcp` →
+Browse, with `chat.mcp.gallery.enabled` on. Python package managers: `pip install schemagate-mcp`, then
+`schemagate-mcp`.
 
 Each app keeps its own MCP list, so install once per app:
 
@@ -273,14 +296,16 @@ Each app keeps its own MCP list, so install once per app:
 `select_schema`, writes the SQL and calls `run_query`, which the gate checks. Switch models in the client and the
 same tools follow.
 
+If you prefer one URL instead of the fields:
+
 | Database | URL | | Database | URL |
 |---|---|---|---|---|
-| PostgreSQL | `postgresql://` | | SQLite | `sqlite:///file.db` |
-| MySQL / MariaDB | `mysql+pymysql://` | | DuckDB | `duckdb:///file.duckdb` |
-| SQL Server | `mssql+pymssql://` | | Snowflake | `snowflake://` |
-| Oracle | `oracle+oracledb://` | | Databricks / BigQuery | `databricks://`, `bigquery://` |
+| PostgreSQL | `postgresql://` or `postgres://` | | SQLite | `sqlite:///file.db` |
+| MySQL / MariaDB | `mysql://` | | DuckDB | `duckdb:///file.duckdb` |
+| SQL Server | `mssql://` or `sqlserver://` | | Snowflake | `snowflake://` |
+| Oracle | `oracle://` | | Databricks / BigQuery | `databricks://`, `bigquery://` |
 
-Put a password in `SCHEMAGATE_DATABASE_URL`, not on the command line.
+Put a password in an environment variable, not on the command line.
 
 **The 12 tools.** `select_schema` (the tables a question needs, scoped to the caller), `list_objects`,
 `describe_object`, `run_query` (one read-only SELECT, checked by the SQL gate before it runs), `explain_query`,

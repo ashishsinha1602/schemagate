@@ -71,6 +71,7 @@ from __future__ import annotations
 import argparse
 import functools
 import inspect
+import json
 import logging
 import os
 import re
@@ -391,11 +392,13 @@ def build_catalog(url: Optional[str] = None, config_path: Optional[str] = None,
                           read_at_mono=_clock(), last_attempt_mono=None)
             return catalog
 
-        url = url or os.environ.get("SCHEMAGATE_DATABASE_URL")
+        url = url or (os.environ.get("SCHEMAGATE_DATABASE_URL") or "").strip() or _url_from_fields()
         if not url:
             raise SystemExit(
-                "schemagate.mcp_server: set SCHEMAGATE_DATABASE_URL to a SQLAlchemy URL, "
-                "or use SCHEMAGATE_DATABASE_URL=demo for the bundled schema")
+                "schemagate.mcp_server: no database. Set SCHEMAGATE_DB_TYPE (demo, postgresql, mysql, mssql, "
+                "oracle, sqlite, duckdb, snowflake, databricks, bigquery) with SCHEMAGATE_DB_HOST, _PORT, _USER, "
+                "_PASSWORD and _NAME, or SCHEMAGATE_DATABASE_URL to a SQLAlchemy URL, or "
+                "SCHEMAGATE_DATABASE_URL=demo for the bundled schema")
         config_path = config_path or os.environ.get("SCHEMAGATE_CATALOG_CONFIG")
         max_age = _max_age()                 # validated before any database work
         reread_timeout = _reread_timeout()   # likewise
@@ -417,6 +420,29 @@ def build_catalog(url: Optional[str] = None, config_path: Optional[str] = None,
                      "and if that fails or takes more than %.0f s the scoping tools refuse",
                      max_age, reread_timeout)
         return cat
+
+
+def _url_from_fields() -> Optional[str]:
+    """The database URL built from ``SCHEMAGATE_DB_*`` (the install form's separate fields), or None.
+
+    The result is put back into ``SCHEMAGATE_DATABASE_URL`` in this process only, so a re-read
+    (``refresh_catalog``, an expired catalogue) opens the same database; any connect arguments go
+    to ``SCHEMAGATE_CONNECT_ARGS`` the same way. A wrong field stops the server with the reason.
+    """
+    from .connect import ConnectError, from_env
+    try:
+        built = from_env()
+    except ConnectError as e:
+        raise SystemExit(f"schemagate.mcp_server: {e}") from None
+    if not built:
+        return None
+    url, args = built
+    os.environ["SCHEMAGATE_DATABASE_URL"] = url
+    if args:
+        merged = dict(json.loads(os.environ.get("SCHEMAGATE_CONNECT_ARGS") or "{}"))
+        merged.update(args)
+        os.environ["SCHEMAGATE_CONNECT_ARGS"] = json.dumps(merged)
+    return url
 
 
 def _memory_label(url: str) -> str:
