@@ -12,6 +12,12 @@
   with the owner -- exactly what the database enforces. `GrantReport` counts `columns_restricted` and
   `objects_opened_by_column_grants`. If the column map cannot be read, the table restriction stands (fails
   closed) and the report says why.
+- **Registry install asks for grants scoping.** `server.json` declares `SCHEMAGATE_RESTRICT_FROM_GRANTS`
+  (default `1`), so a user who installs from GitHub's MCP Registry or VS Code gets the database's own grants
+  applied unless they turn it off; before, the install prompt never offered it and answers were unscoped.
+- **README: "MCP server in one command"** -- `uvx schemagate-mcp`, what the Install button asks for, setup for
+  Claude Code, Claude Desktop and Cursor (each app keeps its own MCP list), database URLs, the 12 tools, and how
+  the model is chosen (the client's own; a server-side model only for `answer`).
 
 ## 1.22.2
 

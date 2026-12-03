@@ -259,6 +259,18 @@ and `SCHEMAGATE_RESTRICT_FROM_GRANTS` (`1`, the default, scopes every answer by 
 column grants). In VS Code the server gallery is under Extensions → `@mcp` → Browse, with
 `chat.mcp.gallery.enabled` on. Python package managers: `pip install schemagate-mcp`, then `schemagate-mcp`.
 
+Each app keeps its own MCP list, so install once per app:
+
+| App | Setup |
+|---|---|
+| VS Code (Copilot Chat, any model) | the Install button above, or `.vscode/mcp.json` with `"command": "uvx", "args": ["schemagate-mcp"]` |
+| Claude Code | `claude mcp add schemagate -e SCHEMAGATE_DATABASE_URL=demo -- uvx schemagate-mcp` |
+| Claude Desktop / Cursor | add `{"command": "uvx", "args": ["schemagate-mcp"], "env": {"SCHEMAGATE_DATABASE_URL": "..."}}` under `mcpServers` in the app's MCP settings |
+
+**Which model?** The one you are already chatting with. schemagate calls no model: the client's model calls
+`select_schema`, writes the SQL and calls `run_query`, which the gate checks. Switch models in the client and the
+same tools follow.
+
 | Database | URL | | Database | URL |
 |---|---|---|---|---|
 | PostgreSQL | `postgresql://` | | SQLite | `sqlite:///file.db` |
