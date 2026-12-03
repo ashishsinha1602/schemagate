@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.22.3
+
+- **Fix: PostgreSQL column-level grants.** A role granted SELECT on some columns of a table, and not on the table,
+  could not see the table at all: the grant reader read only table-level privileges, so the table stayed
+  restricted to its owner. Found with a LangGraph agent on a live warehouse where `payroll` held every column of
+  `hr.employees` except `ssn`: asked for average salary by department, it was shown `hr.salaries` and
+  `hr.departments` but not the table that joins them, and said it could not answer. `restrict_from_grants` now
+  also reads `pg_attribute.attacl`: a role holding a grant on any column sees the table, each column is visible
+  only to the roles that hold it (by a table grant or that column's grant), and a column granted to no one stays
+  with the owner -- exactly what the database enforces. `GrantReport` counts `columns_restricted` and
+  `objects_opened_by_column_grants`. If the column map cannot be read, the table restriction stands (fails
+  closed) and the report says why.
+
 ## 1.22.2
 
 - **`schemagate-mcp` now installs everything a server needs.** 1.22.1's companion package brought the MCP extra

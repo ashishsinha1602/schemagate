@@ -44,6 +44,9 @@ GRANT_READERS: Dict[str, Callable] = {}
 #: object to every parent role -- an over-grant, which is the direction that
 #: actually leaks.
 ROLE_GRAPH_READERS: Dict[str, Callable] = {}
+#: dialect name -> callable(engine) -> {(schema, object): {column: {grantee, ...}}}
+#: Only grants made on individual columns; a table-level grant covers every column and is read above.
+COLUMN_GRANT_READERS: Dict[str, Callable] = {}
 
 
 @dataclass
@@ -57,6 +60,10 @@ class GrantReport:
     #: so "nothing happened" is visible rather than silent.
     objects_unmatched: List[str] = field(default_factory=list)
     roles_expanded: int = 0
+    #: columns withheld from some of the roles that may see their table (column-level grants)
+    columns_restricted: int = 0
+    #: tables made visible to more roles because those roles hold grants on some of their columns
+    objects_opened_by_column_grants: int = 0
     warnings: List[str] = field(default_factory=list)
 
     def __str__(self) -> str:
@@ -161,6 +168,7 @@ def restrict_from_grants(catalog, engine, *, expand_roles: bool = True,
     folded = {(s.casefold() if s else None, o.casefold()): v
               for (s, o), v in grants.items()}
 
+    restricted: Dict[str, Set[str]] = {}       # objects restricted here -> their table-level roles
     for qkey, doc in list(catalog._docs.items()):
         key = (doc.schema.casefold() if doc.schema else None, doc.name.casefold())
         grantees = folded.get(key)
@@ -186,9 +194,66 @@ def restrict_from_grants(catalog, engine, *, expand_roles: bool = True,
             continue
         doc.roles = sorted(roles)
         rep.objects_restricted += 1
+        restricted[qkey] = set(roles)
 
+    _apply_column_grants(catalog, engine, restricted, graph if expand_roles else {}, public, rep)
     catalog._stale = True
     return rep if report else catalog
+
+
+def _apply_column_grants(catalog, engine, restricted, graph, public, rep) -> None:
+    """Column-level grants: the second half of what a database says a role may read.
+
+    PostgreSQL (and MySQL, Oracle) can grant SELECT on some columns of a table and not on the table. The
+    table-level map above cannot see that, so such a table came out restricted to its owner: a role granted
+    every column of ``hr.employees`` except ``ssn`` could not see the table at all, and an agent asked for
+    "average salary by department" was told the join it needed did not exist. Found by running a LangGraph
+    agent against a live PostgreSQL warehouse built that way.
+
+    Two rules. A role holding a grant on any column may see the table. And a column is visible only to the
+    roles that hold it, by a grant on the table or on that column -- so a column granted to no one is
+    withheld from everyone but the owner, which is what the database itself enforces.
+    """
+    reader = COLUMN_GRANT_READERS.get(engine.dialect.name)
+    if reader is None or not restricted:
+        return
+    try:
+        col_grants = reader(engine)
+    except Exception as e:                                  # noqa: BLE001
+        rep.warnings.append(f"could not read column grants ({type(e).__name__}: {e}); "
+                            "tables readable only by column were left restricted to their table grantees")
+        return
+    folded = {(s.casefold() if s else None, o.casefold()): v for (s, o), v in col_grants.items()}
+
+    def _exp(roles):
+        return _expand(set(roles), graph) if graph else set(roles)
+
+    for qkey, table_roles in restricted.items():
+        doc = catalog._docs.get(qkey)
+        if doc is None:
+            continue
+        key = (doc.schema.casefold() if doc.schema else None, doc.name.casefold())
+        cols = folded.get(key) or (folded.get((None, key[1])) if key[0] is not None else None)
+        if not cols:
+            continue
+        by_col = {c.casefold(): {g for g in holders} for c, holders in cols.items()}
+        holders_any = set().union(*by_col.values())
+        everyone = any(g.casefold() in public for g in holders_any)
+        visible_to = None if everyone else _exp(table_roles | {g for g in holders_any})
+        narrowed = 0
+        for col in doc.columns:
+            holders = by_col.get(col.name.casefold(), set())
+            if any(g.casefold() in public for g in holders):
+                continue                                    # granted to everyone who can see the table
+            allowed = _exp(table_roles | holders)
+            if visible_to is None or (visible_to - allowed):
+                col.roles = sorted(allowed)
+                col.values = None                           # sampled values must not outlive the restriction
+                narrowed += 1
+        doc.roles = None if visible_to is None else sorted(visible_to)
+        rep.columns_restricted += narrowed
+        if visible_to is None or visible_to != table_roles:
+            rep.objects_opened_by_column_grants += 1
 
 
 # --------------------------------------------------------------------------
@@ -535,7 +600,33 @@ def _dbx_grants(engine):
     return out
 
 
+#: `aclexplode` on `pg_attribute.attacl`: the grants made on single columns, for the same reason the table
+#: query uses `relacl` -- `information_schema.column_privileges` hides grants the reader is not party to.
+_PG_COLUMN_SQL = """
+    SELECT n.nspname, c.relname, a.attname,
+           CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END AS grantee
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      CROSS JOIN LATERAL aclexplode(a.attacl) AS g
+     WHERE a.attacl IS NOT NULL
+       AND a.attnum > 0 AND NOT a.attisdropped
+       AND g.privilege_type = 'SELECT'
+       AND c.relkind IN ('r','v','m','p','f')
+       AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+"""
+
+
+def _pg_column_grants(engine):
+    out: Dict[Tuple[Optional[str], str], Dict[str, Set[str]]] = {}
+    with engine.connect() as conn:
+        for schema, obj, col, grantee in conn.exec_driver_sql(_PG_COLUMN_SQL).fetchall():
+            out.setdefault((schema, obj), {}).setdefault(col, set()).add(str(grantee))
+    return out
+
+
 GRANT_READERS["postgresql"] = _pg_grants
+COLUMN_GRANT_READERS["postgresql"] = _pg_column_grants
 GRANT_READERS["databricks"] = _dbx_grants
 GRANT_READERS["oracle"] = _ora_grants
 GRANT_READERS["mysql"] = _my_grants
