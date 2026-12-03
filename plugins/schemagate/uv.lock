@@ -6,12 +6,12 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.12' and sys_platform == 'win32'",
     "python_full_version < '3.12' and sys_platform == 'emscripten'",
-    "python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -1098,8 +1098,8 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.12.*' and sys_platform == 'win32'",
     "python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
@@ -2067,14 +2067,14 @@ wheels = [
 
 [[package]]
 name = "schemagate"
-version = "1.22.2"
+version = "1.22.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "sqlalchemy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8a/be/9a15dc01b41dfdd42fcdbd2e5674f598a35e3d7fef38b1ae9d9ef26b02e5/schemagate-1.22.2.tar.gz", hash = "sha256:ce41cda174711a049702fbe7e342c1e321c128a928da54141c2395a5d6cbeaab", size = 501915, upload-time = "2026-12-03T19:29:08.54Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/4c/d95287745bfbf94f74550b175ccc9eb4623f4640a272dcdcf428a9d6c4b2/schemagate-1.22.3.tar.gz", hash = "sha256:71a6029950fa93e0d86f7fd30645e653972f5d54a26c8a2ada0b333e3cffb0d4", size = 505399, upload-time = "2026-12-03T20:57:37.321Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2e/b5/0a9adfbe94fb075d23577ed4f19b5243240e0d27e093ac4ea3ee971013ba/schemagate-1.22.2-py3-none-any.whl", hash = "sha256:7452b00f0402f4e516d5c91c2cbf28ef05eedcddde4468b8f8589a751117af7c", size = 509719, upload-time = "2026-12-03T19:29:05.994Z" },
+    { url = "https://files.pythonhosted.org/packages/62/fe/0f396820e8214b387d8d3270df33e76c2dfd48ce6418951f24528396d9cf/schemagate-1.22.3-py3-none-any.whl", hash = "sha256:12e86c09b38bcbb5d21ad1791935656f371ab77a99a6ffb2b3151428f380ec71", size = 512027, upload-time = "2026-12-03T20:57:34.873Z" },
 ]
 
 [package.optional-dependencies]
@@ -2092,18 +2092,18 @@ all = [
 
 [[package]]
 name = "schemagate-claude-plugin"
-version = "1.22.2"
+version = "1.22.3"
 source = { virtual = "." }
 dependencies = [
     { name = "schemagate-mcp" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "schemagate-mcp", specifier = "==1.22.2" }]
+requires-dist = [{ name = "schemagate-mcp", specifier = "==1.22.3" }]
 
 [[package]]
 name = "schemagate-mcp"
-version = "1.22.2"
+version = "1.22.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "databricks-sqlalchemy" },
@@ -2113,9 +2113,9 @@ dependencies = [
     { name = "snowflake-sqlalchemy" },
     { name = "sqlalchemy-bigquery" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/1a/88de028feaf490898a74b0b85c4115a116a439ec23530e020e25b7b2e0ba/schemagate_mcp-1.22.2.tar.gz", hash = "sha256:64e50eac8df143689ad41113ab531f1701dd19c2a219395172546ba2fd69515a", size = 6200, upload-time = "2026-12-03T19:29:09.654Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bc/fa/409c9e76ed4f6b9b507be0d6fd4f9fb6a0fc1f2ba5a9b1d09e801cb537de/schemagate_mcp-1.22.3.tar.gz", hash = "sha256:45547d427d8af27998bbf765774a636651764dc118b5b28390152455ad85a7db", size = 6198, upload-time = "2026-12-03T20:57:38.279Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/23/e6/77e829f8c2b8e846384a99daa5607f1d9b221ba731b60a7b59f9c1dcbe57/schemagate_mcp-1.22.2-py3-none-any.whl", hash = "sha256:7d6cefc44998d316af36194f7f17ac9df4b5551635bba857aef3c1922ab9389a", size = 6601, upload-time = "2026-12-03T19:29:07.526Z" },
+    { url = "https://files.pythonhosted.org/packages/78/65/5118a391a0131cf7872bbda050112307b0acc8959d24659535c248639c56/schemagate_mcp-1.22.3-py3-none-any.whl", hash = "sha256:c4caf70af6427eb48ea07e0b0443273992bf965cc2c2eee547e9537d1be138df", size = 6600, upload-time = "2026-12-03T20:57:36.265Z" },
 ]
 
 [[package]]
