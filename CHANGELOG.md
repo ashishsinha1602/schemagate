@@ -18,6 +18,8 @@
 - **README: "MCP server in one command"** -- `uvx schemagate-mcp`, what the Install button asks for, setup for
   Claude Code, Claude Desktop and Cursor (each app keeps its own MCP list), database URLs, the 12 tools, and how
   the model is chosen (the client's own; a server-side model only for `answer`).
+- **Registry entry carries the schemagate logo** (`icons`: `docs/media/icon.png` 512x512 and `icon.svg`), for
+  clients that show a server's icon, such as VS Code's MCP gallery, instead of the publisher's avatar.
 
 ## 1.22.2
 

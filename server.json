@@ -2,6 +2,22 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ashishsinha1602/schemagate",
   "description": "Identity-scoped schema selection for text-to-SQL. Returns only the tables the caller may read.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/ashishsinha1602/schemagate",
     "source": "github"
