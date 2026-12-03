@@ -243,6 +243,54 @@ commit that built that exact file. Nothing is uploaded by hand and there is no
 API token to steal. Check one yourself with
 `gh attestation verify <wheel> --repo ashishsinha1602/schemagate`.
 
+## MCP server in one command
+
+For Claude, VS Code / Copilot, Cursor, LangGraph or any MCP client. `schemagate-mcp` brings every database
+driver and the model SDKs with it; you need [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+```bash
+uvx schemagate-mcp --url demo                                   # bundled 42-table sample, nothing to set up
+SCHEMAGATE_DATABASE_URL=postgresql://user:pw@host/db \
+SCHEMAGATE_RESTRICT_FROM_GRANTS=1 uvx schemagate-mcp            # your database, scoped by its own GRANTs
+```
+
+**From GitHub's MCP Registry or VS Code:** click Install, then answer the prompts: your database URL (or `demo`),
+and `SCHEMAGATE_RESTRICT_FROM_GRANTS` (`1`, the default, scopes every answer by the database's own table and
+column grants). In VS Code the server gallery is under Extensions → `@mcp` → Browse, with
+`chat.mcp.gallery.enabled` on. Python package managers: `pip install schemagate-mcp`, then `schemagate-mcp`.
+
+Each app keeps its own MCP list, so install once per app:
+
+| App | Setup |
+|---|---|
+| VS Code (Copilot Chat, any model) | the Install button above, or `.vscode/mcp.json` with `"command": "uvx", "args": ["schemagate-mcp"]` |
+| Claude Code | `claude mcp add schemagate -e SCHEMAGATE_DATABASE_URL=demo -- uvx schemagate-mcp` |
+| Claude Desktop / Cursor | add `{"command": "uvx", "args": ["schemagate-mcp"], "env": {"SCHEMAGATE_DATABASE_URL": "..."}}` under `mcpServers` in the app's MCP settings |
+
+**Which model?** The one you are already chatting with. schemagate calls no model: the client's model calls
+`select_schema`, writes the SQL and calls `run_query`, which the gate checks. Switch models in the client and the
+same tools follow.
+
+| Database | URL | | Database | URL |
+|---|---|---|---|---|
+| PostgreSQL | `postgresql://` | | SQLite | `sqlite:///file.db` |
+| MySQL / MariaDB | `mysql+pymysql://` | | DuckDB | `duckdb:///file.duckdb` |
+| SQL Server | `mssql+pymssql://` | | Snowflake | `snowflake://` |
+| Oracle | `oracle+oracledb://` | | Databricks / BigQuery | `databricks://`, `bigquery://` |
+
+Put a password in `SCHEMAGATE_DATABASE_URL`, not on the command line.
+
+**The 12 tools.** `select_schema` (the tables a question needs, scoped to the caller), `list_objects`,
+`describe_object`, `run_query` (one read-only SELECT, checked by the SQL gate before it runs), `explain_query`,
+`compare_queries`, `optimize_query`, `semantic_query`, `answer` and `deep_answer` (question in, rows out, when the
+server has its own model), `refresh_catalog`, `health`. Each scoping tool takes `principal` and `roles`; a call
+without them is anonymous and sees only what is granted to everyone.
+
+**Optional model for `answer`:** `SCHEMAGATE_MCP_PROVIDER` (`anthropic`, `openai`, `gemini`, `oci`) and
+`SCHEMAGATE_MCP_MODEL`, with the provider's usual key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, ...). Any
+OpenAI-compatible endpoint works through `OPENAI_BASE_URL`, including a local model. Without one, the client's own
+model writes the SQL from `select_schema` and calls `run_query`, which is what most clients should do.
+
 ## Quick start
 
 ```bash

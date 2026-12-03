@@ -2,16 +2,32 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ashishsinha1602/schemagate",
   "description": "Identity-scoped schema selection for text-to-SQL. Returns only the tables the caller may read.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    },
+    {
+      "src": "https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/ashishsinha1602/schemagate",
     "source": "github"
   },
-  "version": "1.22.2",
+  "version": "1.22.3",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.2",
+      "version": "1.22.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -24,6 +40,12 @@
           "isSecret": true
         },
         {
+          "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
+          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "isRequired": false,
+          "default": "1"
+        },
+        {
           "name": "SCHEMAGATE_CATALOG_CONFIG",
           "description": "Optional path to a JSON file with roles, hints and shadow-name overrides",
           "isRequired": false
@@ -33,7 +55,7 @@
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.2",
+      "version": "1.22.3",
       "runtimeHint": "python",
       "transport": {
         "type": "stdio"
@@ -54,6 +76,12 @@
           "description": "SQLAlchemy URL of the database to reflect, or 'demo' for the bundled schema",
           "isRequired": true,
           "isSecret": true
+        },
+        {
+          "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
+          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "isRequired": false,
+          "default": "1"
         },
         {
           "name": "SCHEMAGATE_CATALOG_CONFIG",
