@@ -32,7 +32,7 @@ user must not see. schemagate is the selection layer that does that part.
 ## Setup
 
 This plugin starts the server for you (`uvx`, from
-`schemagate[mcp,databases]==1.15.5`). With no database URL it opens `demo`,
+`schemagate-mcp==1.22.2`, every database driver included). With no database URL it opens `demo`,
 a bundled 42-table sample schema, so you can try it without credentials.
 
 For a real database, set `SCHEMAGATE_DATABASE_URL` to its SQLAlchemy URL in
