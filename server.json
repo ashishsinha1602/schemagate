@@ -24,6 +24,12 @@
           "isSecret": true
         },
         {
+          "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
+          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "isRequired": false,
+          "default": "1"
+        },
+        {
           "name": "SCHEMAGATE_CATALOG_CONFIG",
           "description": "Optional path to a JSON file with roles, hints and shadow-name overrides",
           "isRequired": false
@@ -54,6 +60,12 @@
           "description": "SQLAlchemy URL of the database to reflect, or 'demo' for the bundled schema",
           "isRequired": true,
           "isSecret": true
+        },
+        {
+          "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
+          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "isRequired": false,
+          "default": "1"
         },
         {
           "name": "SCHEMAGATE_CATALOG_CONFIG",

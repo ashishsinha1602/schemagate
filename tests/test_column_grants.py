@@ -25,7 +25,10 @@ def fake(monkeypatch):
 
 def _cat():
     c = Catalog(name="t")
-    t = lambda s, n, cs: ObjectDoc(name=n, schema=s, kind="TABLE", columns=[Column(x, "TEXT") for x in cs])
+
+    def t(s, n, cs):
+        return ObjectDoc(name=n, schema=s, kind="TABLE", columns=[Column(x, "TEXT") for x in cs])
+
     c.add_all([t("hr", "employees", ["id", "name", "department_id", "ssn"]), t("hr", "salaries", ["id", "amount"]),
                t("sales", "orders", ["id", "total"]), t("ref", "codes", ["code"]), t("hr", "badge", ["code", "pin"])])
     c.index()
