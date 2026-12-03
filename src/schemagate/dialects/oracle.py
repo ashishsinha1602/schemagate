@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, MutableMapping, Optional, Set
 from weakref import WeakKeyDictionary
 
-from . import FILL_UNKNOWN_TYPES, INTERNAL_SCHEMA, MAINTAINED_SCHEMAS
+from . import FILL_UNKNOWN_TYPES, INTERNAL_SCHEMA, MAINTAINED_OBJECTS, MAINTAINED_SCHEMAS
 
 
 def maintained_schemas(engine) -> Set[str]:
@@ -133,6 +133,29 @@ def looks_internal(schema: str) -> bool:
     return "$" in low or any(low.startswith(p) for p in _INTERNAL_PREFIXES)
 
 
+#: Objects Oracle creates inside the user's own schema. Found live on 26ai: a schema with an Oracle Text index
+#: and an ONNX embedding model listed DR$<index>$I/K/N/R tables and DM$<model> views next to its real tables,
+#: and select_schema ranked them first for an ordinary question. Recycle-bin copies (BIN$), materialized-view
+#: logs (MLOG$, RUPD$), queue tables (AQ$), vector-index internals (VECTOR$) and identity sequences' and LOB
+#: segments' backing objects are the same: the engine's, never the user's.
+_MAINTAINED_OBJECT_PATTERN = r"^(DR\$|DR#|DM\$|BIN\$|MLOG\$|RUPD\$|AQ\$|VECTOR\$|SYS_IOT|SYS_LOB|ISEQ\$\$_)"
+
+
+def maintained_objects(engine) -> Set[tuple]:
+    """``{(schema, object)}`` Oracle maintains inside user schemas, in reflection's lower case."""
+    with engine.connect() as conn:
+        rows = conn.exec_driver_sql(
+            "SELECT owner, object_name FROM all_objects "
+            "WHERE object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW') "
+            "AND REGEXP_LIKE(object_name, '" + _MAINTAINED_OBJECT_PATTERN + "')").fetchall()
+    out = set()
+    for owner, name in rows:
+        # SQLAlchemy reports an all-upper-case Oracle name in lower case; anything else exactly as stored
+        out.add((owner.lower() if owner.isupper() else owner, name.lower() if name.isupper() else name))
+    return out
+
+
 MAINTAINED_SCHEMAS["oracle"] = maintained_schemas
+MAINTAINED_OBJECTS["oracle"] = maintained_objects
 INTERNAL_SCHEMA["oracle"] = looks_internal
 FILL_UNKNOWN_TYPES["oracle"] = unknown_types

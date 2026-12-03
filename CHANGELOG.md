@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.22.2
+
+- **`schemagate-mcp` now installs everything a server needs.** 1.22.1's companion package brought the MCP extra
+  but no database driver, so `uvx schemagate-mcp --url postgresql://...` stopped with "driver not installed".
+  It now depends on `schemagate[all]` -- every database driver, the model SDKs (Anthropic, OpenAI, Gemini) and
+  MCP -- plus pymssql (SQL Server without a system ODBC driver), duckdb-engine, snowflake-sqlalchemy,
+  databricks-sqlalchemy and sqlalchemy-bigquery. `pip install schemagate` itself is unchanged: one dependency.
+- **Fix: DuckDB reflected as empty on current SQLAlchemy.** From SQLAlchemy 2.0.45 duckdb-engine's column query
+  joins `pg_catalog.pg_collation`, which DuckDB does not have, so every table was skipped. Columns now come from
+  DuckDB's `information_schema` (catalog-qualified schemas such as `mydb.main` included), and DuckDB's own
+  `system` and `temp` catalogs are left out.
+- **Oracle: objects Oracle maintains inside a user schema are left out.** On 26ai, Oracle Text index tables
+  (`DR$...`) and ONNX model views (`DM$...`) sat next to the user's tables and were ranked first. Recycle-bin,
+  materialized-view-log, queue and vector-index objects are left out the same way.
+- Verified with one `pip install schemagate-mcp` and no extras typed, through the MCP server: SQLite, DuckDB,
+  PostgreSQL (with grants), MySQL 8, SQL Server 2022 (pymssql), Oracle 26ai Autonomous Database (TLS); the
+  `answer` tool with Claude (Anthropic SDK) and with a local model through the OpenAI SDK.
+
 ## 1.22.1
 
 - **Fix: one-click install from the MCP registries.** The registry entry told clients to run
