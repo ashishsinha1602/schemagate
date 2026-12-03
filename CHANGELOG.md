@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.22.4
+
+- **Fix: the server no longer exits when grant scoping is on for an engine without a grant reader.** 1.22.3 added
+  `SCHEMAGATE_RESTRICT_FROM_GRANTS` to the registry install prompt with default `1`, and on SQLite, DuckDB,
+  SQL Server, Snowflake and BigQuery the server then stopped on start with `NotImplementedError`. Found by a
+  from-scratch install from the official registry entry. It now starts and logs that nothing was restricted from
+  grants, as row-level policies already did.
+- **The install prompt defaults grant scoping to off (`0`).** On by default, a caller that sends no identity sees
+  only what is granted to everyone, which on most databases is nothing: a new user saw an empty database (0 of 2
+  tables on an Oracle Autonomous Database). The prompt still offers it; turn it on when the client sends each
+  user's identity. README says so.
+
 ## 1.22.3
 
 - **Fix: PostgreSQL column-level grants.** A role granted SELECT on some columns of a table, and not on the table,

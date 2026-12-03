@@ -1,6 +1,6 @@
 {
   "name": "schemagate",
-  "version": "1.22.3",
+  "version": "1.22.4",
   "description": "Text-to-SQL with ~91% fewer schema tokens: the schemagate MCP server sends Claude only the tables a question needs, and only the ones the caller may read. 74.34 EX on BIRD's hidden test set. PostgreSQL, MySQL, SQLite, SQL Server, Oracle, Snowflake, BigQuery, DuckDB.",
   "author": {
     "name": "Ashish Sinha",

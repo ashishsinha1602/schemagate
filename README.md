@@ -255,8 +255,10 @@ SCHEMAGATE_RESTRICT_FROM_GRANTS=1 uvx schemagate-mcp            # your database,
 ```
 
 **From GitHub's MCP Registry or VS Code:** click Install, then answer the prompts: your database URL (or `demo`),
-and `SCHEMAGATE_RESTRICT_FROM_GRANTS` (`1`, the default, scopes every answer by the database's own table and
-column grants). In VS Code the server gallery is under Extensions → `@mcp` → Browse, with
+and `SCHEMAGATE_RESTRICT_FROM_GRANTS` (default `0`; set `1` to scope every answer by the database's own table and
+column grants on PostgreSQL, MySQL, Oracle and Databricks -- worth it when your client sends each user's identity,
+since a caller without one then sees only what is granted to everyone). In VS Code the server gallery is under
+Extensions → `@mcp` → Browse, with
 `chat.mcp.gallery.enabled` on. Python package managers: `pip install schemagate-mcp`, then `schemagate-mcp`.
 
 Each app keeps its own MCP list, so install once per app:

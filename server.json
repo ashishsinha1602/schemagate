@@ -22,12 +22,12 @@
     "url": "https://github.com/ashishsinha1602/schemagate",
     "source": "github"
   },
-  "version": "1.22.3",
+  "version": "1.22.4",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.3",
+      "version": "1.22.4",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -41,9 +41,9 @@
         },
         {
           "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
-          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "description": "1 = scope tables/columns by the database's GRANTs; needs callers to send their identity",
           "isRequired": false,
-          "default": "1"
+          "default": "0"
         },
         {
           "name": "SCHEMAGATE_CATALOG_CONFIG",
@@ -55,7 +55,7 @@
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.3",
+      "version": "1.22.4",
       "runtimeHint": "python",
       "transport": {
         "type": "stdio"
@@ -79,9 +79,9 @@
         },
         {
           "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
-          "description": "1 = take who may read each table and column from the database's own GRANTs (recommended)",
+          "description": "1 = scope tables/columns by the database's GRANTs; needs callers to send their identity",
           "isRequired": false,
-          "default": "1"
+          "default": "0"
         },
         {
           "name": "SCHEMAGATE_CATALOG_CONFIG",

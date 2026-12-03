@@ -330,7 +330,14 @@ def _reflect(url: str, config_path: Optional[str]) -> Catalog:
         from .rls import restrict_from_policies
         engine = engine_from_url(url, pool_pre_ping=True)
         try:
-            log.info("%s", restrict_from_grants(cat, engine, report=True))
+            try:
+                log.info("%s", restrict_from_grants(cat, engine, report=True))
+            except NotImplementedError as e:
+                # SQLite, DuckDB, SQL Server, Snowflake, BigQuery: no grant reader. 1.22.3 put this switch in
+                # the registry install prompt, and on these engines the server then exited on start -- found by
+                # a from-scratch install. Start, and say what was not applied, the way row policies already do.
+                log.warning("SCHEMAGATE_RESTRICT_FROM_GRANTS is on, but %s; nothing was restricted from grants "
+                            "(use a catalog config with roles instead)", e)
             log.info("%s", restrict_from_policies(cat, engine, report=True))
         finally:
             engine.dispose()

@@ -8,7 +8,7 @@ workflow.
 copilot plugin install ashishsinha1602/schemagate:copilot-plugin
 ```
 
-It runs `uvx --from "schemagate-mcp==1.22.3" schemagate-mcp` (needs
+It runs `uvx --from "schemagate-mcp==1.22.4" schemagate-mcp` (needs
 [uv](https://docs.astral.sh/uv/)) against `demo`, a bundled 42-object sample
 schema, so it works before you point it at anything. Try: "which tables hold
 salary data?" as an anonymous caller, then with the `payroll` role.
@@ -22,7 +22,7 @@ command arguments:
 ```json
 {"mcpServers": {"schemagate": {
   "type": "stdio",
-  "command": "uvx", "args": ["--from", "schemagate-mcp==1.22.3", "schemagate-mcp"],
+  "command": "uvx", "args": ["--from", "schemagate-mcp==1.22.4", "schemagate-mcp"],
   "env": {"SCHEMAGATE_DATABASE_URL": "postgresql+psycopg://user:password@localhost/app"}}}}
 ```
 
