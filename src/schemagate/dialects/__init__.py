@@ -79,7 +79,18 @@ def fill_unknown_types(engine, schema: Optional[str], table: str, columns: List[
 
 #: Dialects whose ``information_schema.columns`` is the ANSI view, used when
 #: SQLAlchemy's own column query is refused.
-_INFO_SCHEMA_DIALECTS = {"postgresql", "mysql", "mariadb", "mssql", "snowflake"}
+_INFO_SCHEMA_DIALECTS = {"postgresql", "mysql", "mariadb", "mssql", "snowflake", "duckdb"}
+
+
+def _info_schema_filter(dialect, schema, default):
+    """The WHERE clause and parameters selecting one schema in an information_schema view. DuckDB names a
+    schema with its catalog (``mydb.main``), which the views keep in two columns."""
+    if dialect == "duckdb" and schema and "." in schema:
+        catalog, _, name = schema.partition(".")
+        return "table_catalog = :c AND table_schema = :s", {"c": catalog, "s": name}
+    if schema:
+        return "table_schema = :s", {"s": schema}
+    return "table_schema = " + default, {}
 
 
 def ansi_columns(bind, schema):
@@ -94,11 +105,8 @@ def ansi_columns(bind, schema):
         return {}
     from sqlalchemy import text
 
-    where = "table_schema = :s" if schema else "table_schema = current_schema()"
-    if dialect in ("mysql", "mariadb") and not schema:
-        where = "table_schema = DATABASE()"
-    elif dialect == "mssql" and not schema:
-        where = "table_schema = SCHEMA_NAME()"
+    default = {"mysql": "DATABASE()", "mariadb": "DATABASE()", "mssql": "SCHEMA_NAME()"}.get(dialect, "current_schema()")
+    where, params = _info_schema_filter(dialect, schema, default)
     sql = text("SELECT table_name, column_name, data_type, is_nullable, character_maximum_length, "
                "numeric_precision, numeric_scale FROM information_schema.columns WHERE " + where +
                " ORDER BY table_name, ordinal_position")
@@ -106,7 +114,7 @@ def ansi_columns(bind, schema):
     try:
         conn_cm = bind.connect() if hasattr(bind, "connect") else None
         with (conn_cm if conn_cm is not None else _NullContext(bind)) as conn:
-            rows = conn.execute(sql, {"s": schema} if schema else {}).fetchall()
+            rows = conn.execute(sql, params).fetchall()
     except Exception:
         return {}
     for table, col, dtype, nullable, length, precision, scale in rows:
@@ -139,18 +147,19 @@ def ansi_view_definitions(bind, schema):
         return {}
     from sqlalchemy import text
 
+    params = {"s": schema} if schema else {}
     if dialect == "mssql":
         sql = ("SELECT v.name, m.definition FROM sys.views v JOIN sys.sql_modules m ON m.object_id = v.object_id "
                "JOIN sys.schemas s ON s.schema_id = v.schema_id WHERE s.name = " +
                (":s" if schema else "SCHEMA_NAME()"))
     else:
         cur = {"mysql": "DATABASE()", "mariadb": "DATABASE()"}.get(dialect, "current_schema()")
-        sql = ("SELECT table_name, view_definition FROM information_schema.views WHERE table_schema = " +
-               (":s" if schema else cur))
+        where, params = _info_schema_filter(dialect, schema, cur)
+        sql = "SELECT table_name, view_definition FROM information_schema.views WHERE " + where
     try:
         conn_cm = bind.connect() if hasattr(bind, "connect") else None
         with (conn_cm if conn_cm is not None else _NullContext(bind)) as conn:
-            rows = conn.execute(text(sql), {"s": schema} if schema else {}).fetchall()
+            rows = conn.execute(text(sql), params).fetchall()
     except Exception:
         return {}
     return {name: d for name, d in rows if d}
@@ -171,3 +180,4 @@ class _NullContext:
 from . import oracle as _oracle  # noqa: E402,F401  (registers its hooks)
 from . import postgresql as _postgresql  # noqa: E402,F401  (same)
 from . import mssql as _mssql  # noqa: E402,F401  (same)
+from . import duckdb as _duckdb  # noqa: E402,F401  (same)

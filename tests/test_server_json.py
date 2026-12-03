@@ -75,7 +75,20 @@ def test_the_companion_package_is_the_same_release_with_the_mcp_extra():
     want = _pyproject_version()
     assert re.search(r'^name = "schemagate-mcp"$', t, re.M)
     assert re.search(r'^version = "%s"$' % re.escape(want), t, re.M), "companion version != package version"
-    assert '"schemagate[mcp]==%s"' % want in t, "companion must pin schemagate[mcp] to the same release"
+    assert '"schemagate[all]==%s"' % want in t, "companion must pin schemagate[all] to the same release"
+
+
+def test_the_companion_package_carries_every_driver_and_the_mcp_extra():
+    """A user who installs the server from a registry types no extras: whatever database they point it at must
+    already have its driver, and the MCP extra must be in `all`, or the server cannot start."""
+    t = _companion()
+    for dep in ("pymssql", "duckdb-engine", "snowflake-sqlalchemy", "databricks-sqlalchemy", "sqlalchemy-bigquery"):
+        assert '"%s' % dep in t, "companion is missing %s" % dep
+    core = (ROOT / "pyproject.toml").read_text("utf-8")
+    all_line = re.search(r"^all\s*=\s*\[(.*?)\]\s*$", core, re.M | re.S).group(1)
+    for dep in ("mcp>=", "sqlglot>=", "psycopg[binary]", "PyMySQL", "oracledb", "pyodbc",
+                "anthropic", "openai", "google-genai"):
+        assert dep in all_line, "schemagate[all] no longer includes %s" % dep
 
 
 def test_the_companion_command_is_the_server_entry_point():

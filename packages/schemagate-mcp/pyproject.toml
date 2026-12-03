@@ -4,16 +4,25 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.22.1"
-description = "One-command install of the schemagate MCP server (schemagate with its MCP extra)."
+version = "1.22.2"
+description = "One-command install of the schemagate MCP server, with every database driver and model SDK."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{name = "Ashish Sinha"}]
-# Exactly the same release of schemagate: this package adds no code, it only pulls in the MCP extra and
-# gives MCP clients a package whose command is the server (`uvx schemagate-mcp`). The core package installs
-# a command of the same name pointing at the same function, so whichever is written last behaves the same.
-dependencies = ["schemagate[mcp]==1.22.1"]
+# Exactly the same release of schemagate, with everything a server needs: the MCP extra, every database
+# driver and the model SDKs (`schemagate[all]`), plus the drivers that have no extra in the core package:
+# pymssql (SQL Server without a system ODBC driver), DuckDB, Snowflake, Databricks and BigQuery. The core
+# package stays one dependency; this is the one-command server install. It adds no code: the
+# `schemagate-mcp` command is the core package's server entry point.
+dependencies = [
+  "schemagate[all]==1.22.2",
+  "pymssql>=2.3",
+  "duckdb-engine>=0.13",
+  "snowflake-sqlalchemy>=1.7",
+  "databricks-sqlalchemy>=2.0",
+  "sqlalchemy-bigquery>=1.11",
+]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
