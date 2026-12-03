@@ -307,7 +307,20 @@ If you prefer one URL instead of the fields:
 
 Put a password in an environment variable, not on the command line.
 
-**The 12 tools.** `select_schema` (the tables a question needs, scoped to the caller), `list_objects`,
+**Several databases saved in VS Code?** Ask in chat: "which databases can you connect to?" The model calls
+`list_connections`, which reads the connections saved by the SQL Server, PostgreSQL and SQLTools extensions and by
+SQL Developer / SQLcl, and shows names, types and hosts, never passwords. Say which one, and `connect_database`
+switches to it; if the switch fails, the current database stays. VS Code keeps saved passwords where other
+programs cannot read them, so the first time a connection needs one, run this once in a terminal:
+
+```bash
+uvx schemagate-mcp login "Warehouse PG"     # asks for the password, keeps it in the system keychain
+uvx schemagate-mcp connections              # what schemagate can see
+```
+
+These two tools run only in the local (stdio) install; `SCHEMAGATE_MCP_CONNECT=0` turns them off.
+
+**The 12 tools** (plus the two above). `select_schema` (the tables a question needs, scoped to the caller), `list_objects`,
 `describe_object`, `run_query` (one read-only SELECT, checked by the SQL gate before it runs), `explain_query`,
 `compare_queries`, `optimize_query`, `semantic_query`, `answer` and `deep_answer` (question in, rows out, when the
 server has its own model), `refresh_catalog`, `health`. Each scoping tool takes `principal` and `roles`; a call

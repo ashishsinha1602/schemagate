@@ -226,7 +226,7 @@ def _sample_values(engine, schema, table, raw_cols, kind, max_distinct,
     if not names:
         return None
 
-    if deadline is not None and _time.monotonic() > deadline:
+    if deadline is not None and _time.perf_counter() > deadline:
         return None
 
     md = MetaData()
@@ -244,7 +244,7 @@ def _sample_values(engine, schema, table, raw_cols, kind, max_distinct,
         except Exception:
             rows_total = 0
         for n in names:
-            if deadline is not None and _time.monotonic() > deadline:
+            if deadline is not None and _time.perf_counter() > deadline:
                 break
             col = tbl.c[n]
             try:
@@ -430,7 +430,9 @@ def reflect(engine_or_url, include=None, exclude=None,
     _deadline = None
     if sample_values:
         if sample_budget and sample_budget > 0:
-            _deadline = _time.monotonic() + sample_budget
+            # perf_counter, not monotonic: on Windows monotonic ticks every ~15.6 ms, so a short budget
+            # could still look unexpired after the work it was meant to stop.
+            _deadline = _time.perf_counter() + sample_budget
         try:
             _sample_stack = _ExitStack()
             _sample_conn = _sample_stack.enter_context(engine.connect())

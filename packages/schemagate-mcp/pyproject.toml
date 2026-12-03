@@ -22,6 +22,8 @@ dependencies = [
   "snowflake-sqlalchemy>=1.7",
   "databricks-sqlalchemy>=2.0",
   "sqlalchemy-bigquery>=1.11",
+  # `schemagate-mcp login NAME` keeps a saved connection's password in the OS credential store
+  "keyring>=24",
 ]
 classifiers = [
   "Development Status :: 5 - Production/Stable",

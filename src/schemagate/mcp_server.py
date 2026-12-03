@@ -1119,6 +1119,9 @@ DeepMode = Annotated[Literal["adaptive", "deep"], Field(description=(
 MaxSteps = Annotated[int, Field(description=(
     "Most model calls for this question (default 6, at most 12). Each exploring query, request for "
     "more tables, repair and final query is one; a plain question uses one."), ge=1, le=12)]
+ConnectionName = Annotated[str, Field(description=(
+    "The saved connection's name exactly as list_connections shows it (case is ignored), or 'demo' for the "
+    "built-in sample."))]
 
 # --- tool implementations, importable without the mcp package ------------
 # Kept separate from the server wiring so they can be unit-tested directly
@@ -1638,6 +1641,50 @@ def _reread() -> Dict[str, Any]:
 
 
 @_guard
+def list_connections() -> Dict[str, Any]:
+    """The databases the user already saved in VS Code (SQL Server, PostgreSQL, SQLTools extensions) and in
+    Oracle SQL Developer / SQLcl, by name -- never a password."""
+    from .dbprofiles import discover, public
+    conns = [public(c) for c in discover()]
+    return {"current": _STATE.get("url"), "count": len(conns), "connections": conns,
+            "next": ("ask the user which one to use, then call connect_database with its name"
+                     if conns else "none saved: the user can fill in the server's database settings, or save "
+                                   "a connection in a VS Code database extension")}
+
+
+@_guard
+def connect_database(name: ConnectionName) -> Dict[str, Any]:
+    """Switch this server to a saved connection (or 'demo'); the previous database stays if it fails."""
+    from .connect import ConnectError, safe_error
+    from .dbprofiles import find, resolve
+    if not name or not name.strip():
+        return {"ok": False, "error": "give the name of a saved connection (see list_connections)"}
+    secret = None
+    try:
+        if name.strip().lower() == "demo":
+            url = "demo"
+        else:
+            url = resolve(find(name.strip()))
+            from sqlalchemy.engine import make_url
+            secret = make_url(url).password
+        old_engine = globals().get("_ENGINE")
+        cat = build_catalog(url=url)
+    except ConnectError as e:
+        return {"ok": False, "error": str(e), "still_using": _STATE.get("url")}
+    except (Exception, SystemExit) as e:                 # noqa: BLE001 -- unreachable host, bad login, ...
+        return {"ok": False, "error": safe_error(e, secret) if isinstance(e, Exception) else str(e),
+                "still_using": _STATE.get("url")}
+    os.environ["SCHEMAGATE_DATABASE_URL"] = url          # so refresh_catalog re-reads this one
+    if old_engine is not None:
+        try:
+            old_engine.dispose()
+        except Exception:                                # noqa: BLE001
+            pass
+    return {"ok": True, "connected": name.strip(), "database": _STATE.get("url"), "objects": len(cat._docs),
+            "next": "call select_schema with the user's question"}
+
+
+@_guard
 def health() -> Dict[str, Any]:
     """Liveness and readiness in one call, for people and load balancers."""
     cat = _CATALOG
@@ -1684,6 +1731,11 @@ _INSTRUCTIONS = (
     "get the rows -- it accepts one read-only SELECT, refuses writes, and "
     "refuses any table this caller may not see. Pass the identity to both: "
     "run_query scopes on what it is given, not on the earlier call.")
+
+_CONNECT_INSTRUCTIONS = (
+    " If the user wants their own database and this server is on 'demo' (health shows the database), call "
+    "list_connections, let the user pick one, and call connect_database with that name; never ask for a "
+    "password in chat.")
 
 
 #: What an agent reads for each tool: purpose, when to call it, what comes back. The docstrings above are for
@@ -1762,7 +1814,28 @@ TOOL_DESCRIPTIONS = {
     "health": (
         "Server status: whether the catalog is loaded, how many objects it holds, the database dialect, and "
         "audit-log counts. Takes no arguments; safe to call any time."),
+    "list_connections": (
+        "List the databases the user already saved in VS Code (SQL Server, PostgreSQL and SQLTools extensions) "
+        "and in Oracle SQL Developer / SQLcl: name, type, host, database, user -- never a password. Also says "
+        "which database this server is using now. Call it when the user wants their own database, asks which "
+        "databases are available, or the server is on 'demo'. Then ask the user which one and call "
+        "connect_database."),
+    "connect_database": (
+        "Switch this server to one of the user's saved connections, by the name list_connections shows (or "
+        "'demo' for the built-in sample). Only call it with a name the user chose. Never ask the user for a "
+        "password in chat and never pass one: if the password is not available, the error says the one "
+        "terminal command the user runs to store it, and you should pass that on. If connecting fails, the "
+        "previous database stays in use. Returns {ok, connected, objects}."),
 }
+
+#: Tools that change which database this server reads. Local (stdio) servers only: on a shared HTTP server a
+#: caller could otherwise point it at another database, or at a file on the server's disk.
+CONNECTION_TOOLS = ("list_connections", "connect_database")
+
+
+def _connection_tools_enabled() -> bool:
+    transport = os.environ.get("SCHEMAGATE_MCP_TRANSPORT", "stdio").strip().lower() or "stdio"
+    return transport == "stdio" and os.environ.get("SCHEMAGATE_MCP_CONNECT", "1").strip() != "0"
 
 
 def _server_class():
@@ -1799,7 +1872,8 @@ def create_server(catalog: Optional[Catalog] = None):
     """Build the MCP app. Separate from ``main`` so tests can drive it."""
     if catalog is not None:
         build_catalog(catalog=catalog)
-    kwargs: Dict[str, Any] = {"instructions": _INSTRUCTIONS}
+    kwargs: Dict[str, Any] = {"instructions": _INSTRUCTIONS + (_CONNECT_INSTRUCTIONS
+                                                               if _connection_tools_enabled() else "")}
     host = os.environ.get("SCHEMAGATE_MCP_HOST")
     port = os.environ.get("SCHEMAGATE_MCP_PORT")
     cls = _server_class()
@@ -1825,9 +1899,12 @@ def create_server(catalog: Optional[Catalog] = None):
         from mcp.types import ToolAnnotations
     except ImportError:                               # very old SDKs: descriptions only
         ToolAnnotations = None
-    for tool in (select_schema, list_objects, describe_object,
-                 run_query, explain_query, compare_queries, optimize_query,
-                 semantic_query, answer, deep_answer, refresh_catalog, health):
+    tools = [select_schema, list_objects, describe_object,
+             run_query, explain_query, compare_queries, optimize_query,
+             semantic_query, answer, deep_answer, refresh_catalog, health]
+    if _connection_tools_enabled():
+        tools += [list_connections, connect_database]
+    for tool in tools:
         name = tool.__name__
         kw: Dict[str, Any] = {"description": TOOL_DESCRIPTIONS[name]}
         if ToolAnnotations is not None:
@@ -1880,6 +1957,51 @@ def _serve_oauth(app, verifier, transport: str, host: str, port: int) -> None:
                 log_level=os.environ.get("SCHEMAGATE_LOG_LEVEL", "INFO").lower(), proxy_headers=True)
 
 
+def _connections_cli(args: List[str]) -> int:
+    """``schemagate-mcp connections`` lists saved connections; ``schemagate-mcp login NAME`` stores a password.
+
+    The password is read from the terminal without echo and kept in the OS credential store (Windows
+    Credential Manager, macOS Keychain, the Secret Service on Linux) under the connection's name. It never
+    goes through chat or a command-line argument.
+    """
+    import getpass
+    from .connect import ConnectError
+    from .dbprofiles import discover, find, public, store_password
+    if args[0] == "connections":
+        conns = discover()
+        if not conns:
+            print("No saved connections found in VS Code settings or Oracle SQL Developer / SQLcl.")
+            return 0
+        for c in conns:
+            p = public(c)
+            where = "/".join(str(x) for x in (p.get("host"), p.get("database")) if x)
+            note = "" if p.get("usable", True) else f"  (not usable: {p['why_not']})"
+            print(f"{p['name']:<32} {p.get('type') or '?':<11} {where:<40} {p.get('source')}{note}")
+        return 0
+    if len(args) != 2 or not args[1].strip():
+        print('usage: schemagate-mcp login "CONNECTION NAME"   (names: schemagate-mcp connections)',
+              file=sys.stderr)
+        return 2
+    name = args[1].strip()
+    try:
+        entry = find(name)
+    except ConnectError as e:
+        print(f"schemagate-mcp: {e}", file=sys.stderr)
+        return 1
+    who = f"{entry.get('user')}@" if entry.get("user") else ""
+    pw = getpass.getpass(f"Password for {who}{entry['name']} ({entry['source']}): ")
+    if not pw:
+        print("schemagate-mcp: no password given; nothing stored", file=sys.stderr)
+        return 1
+    try:
+        store_password(entry["name"], pw)
+    except Exception as e:                                # noqa: BLE001
+        print(f"schemagate-mcp: could not store it: {e}", file=sys.stderr)
+        return 1
+    print(f"Stored. In chat, ask to connect to \"{entry['name']}\".")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     """``schemagate-mcp`` and ``python -m schemagate.mcp_server``.
 
@@ -1902,6 +2024,8 @@ def main(argv: Optional[List[str]] = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:2] == ["-m", "schemagate.mcp_server"]:
         args = args[2:]
+    if args[:1] in (["login"], ["connections"]):
+        raise SystemExit(_connections_cli(args))
     a = ap.parse_args(args)
     if a.url:
         os.environ["SCHEMAGATE_DATABASE_URL"] = a.url

@@ -35,6 +35,15 @@ also `SCHEMAGATE_DB_PORT` and `SCHEMAGATE_DB_OPTIONS`, e.g. `http_path=...` for 
 | Databricks | `databricks://` | databricks-sqlalchemy |
 | BigQuery | `bigquery://project` | sqlalchemy-bigquery |
 
+Databases already saved in VS Code (SQL Server, PostgreSQL, SQLTools extensions) or SQL Developer / SQLcl can be
+picked in chat: ask "which databases can you connect to?" and the model calls `list_connections`, then
+`connect_database`. VS Code's saved passwords are not readable by other programs, so give one once:
+
+```bash
+uvx schemagate-mcp connections              # what schemagate can see
+uvx schemagate-mcp login "Warehouse PG"     # asks for the password, keeps it in the system keychain
+```
+
 Model SDKs for the server's answer tools (bring your own key): Anthropic, OpenAI, Google Gemini.
 
 schemagate hands a text-to-SQL model only the tables a question needs, and only the ones the caller may read.
