@@ -144,6 +144,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "3.11"}
       - run: pip install --require-hashes -r .github/requirements/build.txt && python -m build
+      # schemagate-mcp: the one-click MCP package (schemagate[mcp] at this version, command schemagate-mcp).
+      # Built into the same dist/ so one trusted-publishing upload carries both; it needs its own PyPI pending
+      # publisher (project schemagate-mcp, this repository, publish.yml, environment pypi).
+      - run: python -m build packages/schemagate-mcp --outdir dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
 
   oci-stack:
@@ -303,24 +307,29 @@ jobs:
         # that window fails the ownership check with a message that looks
         # like a wrong server name. So: poll, and fail loudly if it never
         # appears, rather than let the registry step fail obliquely.
+        # Both packages server.json names: the registry verifies each one.
         run: |
           set -euo pipefail
           want="${TAG#v}"
-          for i in $(seq 1 24); do
-            have="$(python3 -c 'import json,urllib.request as u;print(json.load(u.urlopen("https://pypi.org/pypi/schemagate/json"))["info"]["version"])' 2>/dev/null || true)"
-            [ "$have" = "$want" ] && { echo "PyPI serves $have"; exit 0; }
-            sleep 5
+          for pkg in schemagate schemagate-mcp; do
+            ok=""
+            for i in $(seq 1 24); do
+              have="$(python3 -c 'import sys,json,urllib.request as u;print(json.load(u.urlopen("https://pypi.org/pypi/"+sys.argv[1]+"/json"))["info"]["version"])' "$pkg" 2>/dev/null || true)"
+              [ "$have" = "$want" ] && { echo "PyPI serves $pkg $have"; ok=1; break; }
+              sleep 5
+            done
+            [ -n "$ok" ] || { echo "::error::PyPI never served $pkg $want (last saw '${have:-nothing}'); the registry cannot verify ownership"; exit 1; }
           done
-          echo "::error::PyPI never served $want (last saw '${have:-nothing}'); the registry cannot verify ownership"
-          exit 1
 
       - name: the README PyPI serves carries the ownership marker
         # Same check the registry makes, done here first so a missing marker
-        # is a clear failure and not a rejected publish.
+        # is a clear failure and not a rejected publish. For both packages.
         run: |
           set -euo pipefail
-          python3 -c 'import sys,json,urllib.request as u; d=json.load(u.urlopen("https://pypi.org/pypi/schemagate/json"))["info"]["description"]; sys.exit(0 if "mcp-name: io.github.ashishsinha1602/schemagate" in d else 1)' \
-            || { echo "::error::the published README has no mcp-name marker; the registry will refuse ownership"; exit 1; }
+          for pkg in schemagate schemagate-mcp; do
+            python3 -c 'import sys,json,urllib.request as u; d=json.load(u.urlopen("https://pypi.org/pypi/"+sys.argv[1]+"/json"))["info"]["description"]; sys.exit(0 if "mcp-name: io.github.ashishsinha1602/schemagate" in d else 1)' "$pkg" \
+              || { echo "::error::the published $pkg README has no mcp-name marker; the registry will refuse ownership"; exit 1; }
+          done
 
       - name: install mcp-publisher
         run: |

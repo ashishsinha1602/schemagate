@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "schemagate-mcp"
+version = "1.22.1"
+description = "One-command install of the schemagate MCP server (schemagate with its MCP extra)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{name = "Ashish Sinha"}]
+# Exactly the same release of schemagate: this package adds no code, it only pulls in the MCP extra and
+# gives MCP clients a package whose command is the server (`uvx schemagate-mcp`). The core package installs
+# a command of the same name pointing at the same function, so whichever is written last behaves the same.
+dependencies = ["schemagate[mcp]==1.22.1"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Database",
+]
+
+[project.urls]
+Homepage = "https://github.com/ashishsinha1602/schemagate"
+Source = "https://github.com/ashishsinha1602/schemagate"
+
+[project.scripts]
+schemagate-mcp = "schemagate.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/schemagate_mcp"]
