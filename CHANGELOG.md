@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.23.0
+
+- **Connect without writing a URL.** The registry install form (VS Code, GitHub's MCP Registry) now asks for the
+  database type from a pick list (`demo` first, so pressing Enter through the form works), then host, port, user,
+  password and database, plus an options field for Databricks' `http_path` or Snowflake's warehouse. The server
+  builds the URL with SQLAlchemy's `URL.create`, so a password with `@`, `/`, `:` or `#` is typed as it is. The
+  same fields work anywhere as `SCHEMAGATE_DB_TYPE`, `_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_NAME`, `_OPTIONS`;
+  `SCHEMAGATE_DATABASE_URL` still works and wins when both are set. An Oracle Autonomous Database takes its whole
+  connect string in the database field; Databricks takes the workspace host, a personal access token and the
+  warehouse path. This is the pattern Bytebase DBHub, ClickHouse and Google's MCP Toolbox use.
+- **Reuse an Oracle connection saved in SQL Developer for VS Code or SQLcl.** `SCHEMAGATE_DB_CONNECTION` (an
+  install prompt) takes the connection's name; host, port, service or connect string and user are read from its
+  `dbtools.properties` in the shared store (`%APPDATA%\DBTools`, `~/.dbtools`, or `SCHEMAGATE_DBTOOLS_HOME`).
+  Basic, custom JDBC URL, Easy Connect and full-descriptor (Autonomous Database) connections work; OCI-profile and
+  proxy connections are refused with a reason. The password is still typed once: the saved one is in an Oracle
+  auto-login wallet whose format is undocumented and that python-oracledb cannot log in from, and decoding it
+  would mean depending on a reverse-engineered format.
+- **Pick a saved connection in chat.** Two new tools, `list_connections` and `connect_database`, let the model
+  list the connections already saved in VS Code (SQL Server, PostgreSQL and SQLTools extensions) and in SQL
+  Developer / SQLcl, then switch to the one the user names, without reinstalling. Names, types and hosts are shown;
+  passwords never are. VS Code keeps saved passwords in its own secret storage, which other programs cannot read,
+  so a connection without a readable password asks for one once, in a terminal:
+  `uvx schemagate-mcp login "<name>"` stores it in the system keychain (Windows Credential Manager, macOS
+  Keychain, Secret Service) through `keyring`, a new dependency. `schemagate-mcp connections` lists what was found.
+  A failed switch keeps the current database. The tools run only over stdio (the local install) and can be turned
+  off with `SCHEMAGATE_MCP_CONNECT=0`; the password typed in the install form is never sent to a saved connection's
+  host. Windows-authentication and Entra ID connections are listed with the reason they cannot be used.
+- **Fix: `postgres://`, `mysql://`, `mariadb://` and `sqlserver://` URLs failed with every driver installed.**
+  SQLAlchemy has no `postgres` dialect (the scheme Heroku, Supabase, Render and Neon hand out), defaults `mysql` to
+  MySQLdb, which no extra installs, and has no `sqlserver` scheme; `mysql://` even said to install
+  `schemagate[mysql]`, which was installed. A bare scheme now uses a driver that is installed (psycopg or psycopg2,
+  MySQLdb or PyMySQL, pymssql or pyodbc); a URL that names its driver is left alone.
+- **Fix: on Windows, a short value-sampling budget could run past its deadline.** The deadline used
+  `time.monotonic()`, which Windows advances only every ~15.6 ms; it now uses `time.perf_counter()`.
+- **The registry entry has a title, `schemagate`**, for listings that show it instead of the owner and repository
+  name.
+
 ## 1.22.4
 
 - **Fix: the server no longer exits when grant scoping is on for an engine without a grant reader.** 1.22.3 added

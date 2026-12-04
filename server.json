@@ -1,6 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ashishsinha1602/schemagate",
+  "title": "schemagate",
   "description": "Identity-scoped schema selection for text-to-SQL. Returns only the tables the caller may read.",
   "icons": [
     {
@@ -22,40 +23,89 @@
     "url": "https://github.com/ashishsinha1602/schemagate",
     "source": "github"
   },
-  "version": "1.22.4",
+  "version": "1.23.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.4",
+      "version": "1.23.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
-          "name": "SCHEMAGATE_DATABASE_URL",
-          "description": "SQLAlchemy URL of the database to reflect, or 'demo' for the bundled schema",
+          "name": "SCHEMAGATE_DB_TYPE",
+          "description": "Database type. 'demo' is a built-in sample database: nothing else to fill in",
           "isRequired": true,
+          "choices": [
+            "demo",
+            "postgresql",
+            "mysql",
+            "mssql",
+            "oracle",
+            "sqlite",
+            "duckdb",
+            "snowflake",
+            "databricks",
+            "bigquery"
+          ],
+          "default": "demo"
+        },
+        {
+          "name": "SCHEMAGATE_DB_HOST",
+          "description": "Host name or IP. Snowflake: account id. Databricks: workspace host. BigQuery: project id. Empty for demo, SQLite, DuckDB",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_PORT",
+          "description": "Port. Empty for the usual one (PostgreSQL 5432, MySQL 3306, SQL Server 1433, Oracle 1521)",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_USER",
+          "description": "User name (a read-only user is best). Databricks: empty",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_PASSWORD",
+          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "SCHEMAGATE_DB_NAME",
+          "description": "Database name. Oracle: service name or connect string. SQLite/DuckDB: file path. Databricks: catalog or catalog.schema. BigQuery: dataset",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_CONNECTION",
+          "description": "Oracle only: the name of a connection saved in SQL Developer for VS Code or SQLcl. Fills host, port, service and user; type its password above",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_OPTIONS",
+          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DATABASE_URL",
+          "description": "Advanced: a full SQLAlchemy URL instead of the fields above. Leave empty to use the fields",
+          "isRequired": false,
           "isSecret": true
         },
         {
           "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
-          "description": "1 = scope tables/columns by the database's GRANTs; needs callers to send their identity",
+          "description": "1 = show each caller only the tables and columns its database GRANTs allow (the client must send the caller's identity)",
           "isRequired": false,
           "default": "0"
-        },
-        {
-          "name": "SCHEMAGATE_CATALOG_CONFIG",
-          "description": "Optional path to a JSON file with roles, hints and shadow-name overrides",
-          "isRequired": false
         }
       ]
     },
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.22.4",
+      "version": "1.23.0",
       "runtimeHint": "python",
       "transport": {
         "type": "stdio"
@@ -72,21 +122,70 @@
       ],
       "environmentVariables": [
         {
-          "name": "SCHEMAGATE_DATABASE_URL",
-          "description": "SQLAlchemy URL of the database to reflect, or 'demo' for the bundled schema",
+          "name": "SCHEMAGATE_DB_TYPE",
+          "description": "Database type. 'demo' is a built-in sample database: nothing else to fill in",
           "isRequired": true,
+          "choices": [
+            "demo",
+            "postgresql",
+            "mysql",
+            "mssql",
+            "oracle",
+            "sqlite",
+            "duckdb",
+            "snowflake",
+            "databricks",
+            "bigquery"
+          ],
+          "default": "demo"
+        },
+        {
+          "name": "SCHEMAGATE_DB_HOST",
+          "description": "Host name or IP. Snowflake: account id. Databricks: workspace host. BigQuery: project id. Empty for demo, SQLite, DuckDB",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_PORT",
+          "description": "Port. Empty for the usual one (PostgreSQL 5432, MySQL 3306, SQL Server 1433, Oracle 1521)",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_USER",
+          "description": "User name (a read-only user is best). Databricks: empty",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_PASSWORD",
+          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "SCHEMAGATE_DB_NAME",
+          "description": "Database name. Oracle: service name or connect string. SQLite/DuckDB: file path. Databricks: catalog or catalog.schema. BigQuery: dataset",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_CONNECTION",
+          "description": "Oracle only: the name of a connection saved in SQL Developer for VS Code or SQLcl. Fills host, port, service and user; type its password above",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DB_OPTIONS",
+          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_DATABASE_URL",
+          "description": "Advanced: a full SQLAlchemy URL instead of the fields above. Leave empty to use the fields",
+          "isRequired": false,
           "isSecret": true
         },
         {
           "name": "SCHEMAGATE_RESTRICT_FROM_GRANTS",
-          "description": "1 = scope tables/columns by the database's GRANTs; needs callers to send their identity",
+          "description": "1 = show each caller only the tables and columns its database GRANTs allow (the client must send the caller's identity)",
           "isRequired": false,
           "default": "0"
-        },
-        {
-          "name": "SCHEMAGATE_CATALOG_CONFIG",
-          "description": "Optional path to a JSON file with roles, hints and shadow-name overrides",
-          "isRequired": false
         }
       ]
     }

@@ -27,7 +27,8 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from urllib.parse import parse_qsl, quote_plus, urlsplit
 
 __all__ = ["resolve", "from_jdbc", "oracle_wallet", "recipe", "redact",
-           "normalise_scheme",
+           "normalise_scheme", "from_fields", "from_env", "FIELD_TYPES", "FIELD_ENV",
+           "saved_connections", "saved_oracle_connection", "dbtools_homes",
            "SUPPORTED", "ConnectError"]
 
 #: What the Studio form offers. Each is a real driver that has to be installed
@@ -330,6 +331,27 @@ _SCHEME_ALIASES = {
 }
 
 
+def _has_module(name: str) -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _mssql_prefix(rest: str = "") -> str:
+    """`mssql+pymssql` when pymssql is installed and the URL names no ODBC driver.
+
+    pyodbc needs a system ODBC driver that a fresh machine does not have, and its
+    failure ("Data source name not found") reads like a typo in the host. The
+    one-command server install ships pymssql for exactly this; a URL that says
+    `?driver=` is asking for ODBC and keeps it.
+    """
+    if "driver=" not in rest.lower() and _has_module("pymssql"):
+        return "mssql+pymssql"
+    return "mssql+pyodbc"
+
+
 def normalise_scheme(url: str) -> str:
     """Map a platform's scheme onto a SQLAlchemy one, driver and all.
 
@@ -340,6 +362,307 @@ def normalise_scheme(url: str) -> str:
     if not sep or "+" in head:
         return url
     return _SCHEME_ALIASES.get(head.lower(), head) + "://" + rest
+
+
+#: For a bare scheme: the drivers that can serve it, in order of preference, as
+#: (module to look for, SQLAlchemy prefix). The first one installed wins.
+_INSTALLED_DRIVERS = {
+    "postgresql": (("psycopg", "postgresql+psycopg"), ("psycopg2", "postgresql+psycopg2")),
+    "mysql": (("MySQLdb", "mysql+mysqldb"), ("pymysql", "mysql+pymysql")),
+    "oracle": (("oracledb", "oracle+oracledb"), ("cx_Oracle", "oracle+cx_oracle")),
+}
+_BARE = {"postgres": "postgresql", "postgresql": "postgresql", "mysql": "mysql", "mariadb": "mysql",
+         "oracle": "oracle", "mssql": "mssql", "sqlserver": "mssql"}
+
+
+def with_installed_driver(url: str) -> str:
+    """A bare scheme (`postgres://`, `mysql://`, `sqlserver://` ...) pointed at a driver that is installed.
+
+    Unlike `normalise_scheme`, which always names the driver the Studio form
+    installs, this picks among the drivers actually present, so an environment
+    that has only psycopg2 keeps working. A scheme with no installed driver is
+    left as it is, and the missing-driver message names the extra to install.
+    """
+    head, sep, rest = url.partition("://")
+    if not sep or "+" in head:
+        return url
+    kind = _BARE.get(head.lower())
+    if kind is None:
+        return url
+    if kind == "mssql":
+        if head.lower() == "mssql" and "driver=" in rest.lower():
+            return url
+        if _has_module("pymssql") and "driver=" not in rest.lower():
+            return "mssql+pymssql://" + rest
+        return "mssql+pyodbc://" + rest
+    for module, prefix in _INSTALLED_DRIVERS[kind]:
+        if _has_module(module):
+            return prefix + "://" + rest
+    return (kind if head.lower() != "mariadb" else "mariadb") + "://" + rest
+
+
+# --------------------------------------------------------------------------
+# separate fields (the MCP install form)
+# --------------------------------------------------------------------------
+
+#: The database types the install form offers, in the order it shows them.
+#: `demo` is the bundled sample schema: pressing Enter through the form works.
+FIELD_TYPES = ("demo", "postgresql", "mysql", "mssql", "oracle", "sqlite", "duckdb",
+               "snowflake", "databricks", "bigquery")
+
+_FIELD_ALIASES = {"postgres": "postgresql", "mariadb": "mysql", "sqlserver": "mssql",
+                  "sql server": "mssql", "oracle database": "oracle"}
+
+#: The environment variables the fields are read from.
+FIELD_ENV = {"type": "SCHEMAGATE_DB_TYPE", "host": "SCHEMAGATE_DB_HOST", "port": "SCHEMAGATE_DB_PORT",
+             "user": "SCHEMAGATE_DB_USER", "password": "SCHEMAGATE_DB_PASSWORD",
+             "database": "SCHEMAGATE_DB_NAME", "options": "SCHEMAGATE_DB_OPTIONS",
+             "connection": "SCHEMAGATE_DB_CONNECTION"}
+
+
+# --------------------------------------------------------------------------
+# Oracle connections saved in SQL Developer for VS Code / SQLcl
+# --------------------------------------------------------------------------
+
+def dbtools_homes(environ: Optional[Mapping[str, str]] = None) -> "list[str]":
+    """Where SQL Developer for VS Code and SQLcl keep saved connections, most specific first.
+
+    The extension and SQLcl share one store: `%APPDATA%\\DBTools` on Windows since SQLcl 23.3,
+    `~/.dbtools` elsewhere. `SCHEMAGATE_DBTOOLS_HOME` points at another one (SQLcl's `-home`).
+    """
+    import os
+    env = os.environ if environ is None else environ
+    out = []
+    if env.get("SCHEMAGATE_DBTOOLS_HOME"):
+        out.append(env["SCHEMAGATE_DBTOOLS_HOME"])
+    if env.get("APPDATA"):
+        out.append(os.path.join(env["APPDATA"], "DBTools"))
+    home = env.get("USERPROFILE") or env.get("HOME") or os.path.expanduser("~")
+    out += [os.path.join(home, ".dbtools"), os.path.join(home, "DBTools")]
+    return list(dict.fromkeys(out))
+
+
+def _java_properties(text: str) -> Dict[str, str]:
+    """A Java `.properties` file: `key=value` or `key:value`, `#`/`!` comments, backslash escapes
+    (`\\:` `\\=` `\\uXXXX`) and lines continued with a trailing backslash."""
+    out: Dict[str, str] = {}
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i].lstrip()
+        i += 1
+        if not line or line[0] in "#!":
+            continue
+        while (len(line) - len(line.rstrip("\\"))) % 2 == 1 and i < len(lines):
+            line = line[:-1] + lines[i].lstrip()
+            i += 1
+        key, val, j, esc = [], [], 0, False
+        target = key
+        while j < len(line):
+            ch = line[j]
+            j += 1
+            if esc:
+                if ch == "u" and j + 4 <= len(line):
+                    target.append(chr(int(line[j:j + 4], 16)))
+                    j += 4
+                else:
+                    target.append({"t": "\t", "n": "\n", "r": "\r", "f": "\f"}.get(ch, ch))
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif target is key and ch in "=: \t":
+                rest = line[j:].lstrip(" \t")
+                if ch in " \t" and rest[:1] in ("=", ":"):
+                    rest = rest[1:].lstrip(" \t")
+                line, j, target = rest, 0, val
+            else:
+                target.append(ch)
+        out["".join(key)] = "".join(val)
+    return out
+
+
+def saved_connections(environ: Optional[Mapping[str, str]] = None) -> Dict[str, Dict[str, str]]:
+    """``{name: properties}`` of every connection saved by SQL Developer for VS Code or SQLcl."""
+    import glob
+    import os
+    found: Dict[str, Dict[str, str]] = {}
+    for home in dbtools_homes(environ):
+        for p in sorted(glob.glob(os.path.join(home, "connections", "*", "dbtools.properties"))):
+            try:
+                props = _java_properties(open(p, encoding="utf-8", errors="replace").read())
+            except OSError:
+                continue
+            if props.get("name"):
+                found.setdefault(props["name"], {**props, "_dir": os.path.dirname(p)})
+    return found
+
+
+def saved_oracle_connection(name: str, environ: Optional[Mapping[str, str]] = None) -> Dict[str, Optional[str]]:
+    """``{"user", "dsn"}`` for a connection saved in SQL Developer for VS Code or SQLcl, found by name.
+
+    Host, port, service and user come from the saved `dbtools.properties`. The saved password does
+    not: it sits in an Oracle auto-login wallet (`credentials.sso`) whose format is not documented,
+    and python-oracledb cannot log in from it. It is typed once in the install form instead.
+    """
+    conns = saved_connections(environ)
+    props = conns.get(name)
+    if props is None:
+        lower = {k.lower(): k for k in conns}
+        props = conns.get(lower.get(name.lower(), ""))
+    if props is None:
+        where = " or ".join(dbtools_homes(environ)[:3])
+        names = ", ".join(sorted(conns)) or "none"
+        raise ConnectError(f"no saved Oracle connection named {name!r} (looked in {where}; saved: {names})")
+    kind = (props.get("type") or "").upper()
+    if kind.startswith("OCI") or props.get("proxyUserName"):
+        raise ConnectError(f"saved connection {name!r} uses {kind or 'a proxy user'}, which this cannot open; "
+                           "fill in the fields instead")
+    dsn = None
+    if props.get("connectionString"):
+        dsn = props["connectionString"].strip()
+    elif props.get("url"):
+        dsn = re.sub(r"^jdbc:oracle:thin:[^@]*@", "", props["url"].strip(), flags=re.I)
+    elif props.get("host"):
+        host, port = props["host"], props.get("port") or "1521"
+        if props.get("serviceName"):
+            dsn = f"{host}:{port}/{props['serviceName']}"
+        elif props.get("sid"):
+            dsn = (f"(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST={host})(PORT={port}))"
+                   f"(CONNECT_DATA=(SID={props['sid']})))")
+        else:
+            dsn = f"{host}:{port}"
+    if not dsn:
+        raise ConnectError(f"saved connection {name!r} has no connect string this can read")
+    if dsn.startswith("//"):                      # Easy Connect's optional leading slashes
+        dsn = dsn[2:]
+    return {"user": props.get("userName") or props.get("user") or None, "dsn": dsn}
+
+
+def _options(raw: Optional[str]) -> Dict[str, str]:
+    """`warehouse=WH&role=R`, `warehouse=WH;role=R` or one per line, into a dict."""
+    out: Dict[str, str] = {}
+    for part in re.split(r"[&;\n]", raw or ""):
+        if "=" in part:
+            k, _, v = part.partition("=")
+            if k.strip():
+                out[k.strip()] = v.strip()
+    return out
+
+
+def from_fields(fields: Mapping[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    """``(url, connect_args)`` from separate fields: type, host, port, user, password, database, options.
+
+    This is what the MCP install form collects, because a URL is where people go
+    wrong: a password with `@` or `/` in it has to be percent-encoded, the driver
+    has to be named (`mssql+pymssql`), and Oracle wants its service name as a
+    query parameter. `sqlalchemy.engine.URL.create` does all the quoting, so the
+    password is typed exactly as it is.
+    """
+    from sqlalchemy.engine import URL
+
+    def val(k: str) -> Optional[str]:
+        v = fields.get(k)
+        v = None if v is None else str(v).strip()
+        return v or None
+
+    kind = (val("type") or "").lower()
+    kind = _FIELD_ALIASES.get(kind, kind)
+    if val("connection") and kind in ("", "demo"):
+        kind = "oracle"          # a saved SQL Developer / SQLcl connection name is an Oracle connection
+    if kind not in FIELD_TYPES:
+        raise ConnectError(f"unknown database type {kind!r}; use one of: {', '.join(FIELD_TYPES)}")
+    if kind == "demo":
+        return "demo", {}
+
+    host, user, database = val("host"), val("user"), val("database")
+    password = fields.get("password") or None        # never stripped: spaces can be part of it
+    query = _options(val("options"))
+    port_raw = val("port")
+    port: Optional[int] = None
+    if port_raw:
+        try:
+            port = int(port_raw)
+        except ValueError:
+            raise ConnectError(f"port must be a number, not {port_raw!r}") from None
+
+    def url(driver: str, **kw: Any) -> str:
+        u = URL.create(driver, **kw)
+        return u.render_as_string(hide_password=False)
+
+    if kind in ("sqlite", "duckdb"):
+        if not database:
+            raise ConnectError(f"{kind} needs the database file path (or :memory:)")
+        return url(kind, database=database, query=query), {}
+
+    if kind == "oracle" and val("connection"):
+        saved = saved_oracle_connection(val("connection"), fields.get("_environ"))
+        if not password:
+            raise ConnectError(f"saved connection {val('connection')!r} found; type its password in the password "
+                               "field (the saved one is kept in an Oracle wallet this cannot read)")
+        return url("oracle+oracledb", username=user or saved["user"], password=password,
+                   query={**query, "dsn": saved["dsn"]}), {}
+
+    if kind == "oracle":
+        # A full connect descriptor, an Easy Connect string (host:port/service) or a TNS alias goes to the
+        # driver as `dsn`, the only shape an Autonomous Database (TLS) accepts. A plain name is a service
+        # name on the host given.
+        if database and (database.startswith("(") or "/" in database or not host):
+            return url("oracle+oracledb", username=user, password=password, query={**query, "dsn": database}), {}
+        if not host:
+            raise ConnectError("oracle needs a host and a service name, or a connect string in the database field")
+        if database:
+            query = {**query, "service_name": database}
+        return url("oracle+oracledb", username=user, password=password, host=host, port=port,
+                   query=query), {}
+
+    if kind == "snowflake":
+        # host = account identifier (xy12345.us-east-1 or orgname-account); database may be db or db/schema
+        if not host:
+            raise ConnectError("snowflake needs the account identifier in the host field")
+        return url("snowflake", username=user, password=password, host=host, database=database,
+                   query=query), {}
+
+    if kind == "databricks":
+        # host = workspace host; password = personal access token; options carry http_path; the database
+        # field is the catalog, or catalog.schema
+        if not host:
+            raise ConnectError("databricks needs the workspace host (dbc-....cloud.databricks.com)")
+        if "http_path" not in query:
+            raise ConnectError("databricks needs http_path=/sql/1.0/warehouses/<id> in the options field")
+        if database:
+            cat, _, sch = database.partition(".")
+            query.setdefault("catalog", cat)
+            if sch:
+                query.setdefault("schema", sch)
+        host = re.sub(r"^https?://", "", host).rstrip("/")
+        return url("databricks", username=user or "token", password=password, host=host, port=port,
+                   query=query), {}
+
+    if kind == "bigquery":
+        # host = project id; database = dataset (optional). Credentials come from the usual Google
+        # variables (GOOGLE_APPLICATION_CREDENTIALS) or `credentials_path=` in options.
+        project, dataset = host, database
+        if not project and database and "/" in database:       # project/dataset typed in one field
+            project, dataset = database.split("/", 1)
+        if not project:
+            raise ConnectError("bigquery needs the project id in the host field")
+        return url("bigquery", host=project, database=dataset, query=query), {}
+
+    if not host:
+        raise ConnectError(f"{kind} needs a host")
+    driver = {"postgresql": "postgresql+psycopg", "mysql": "mysql+pymysql",
+              "mssql": _mssql_prefix("driver=" if "driver" in query else "")}[kind]
+    return url(driver, username=user, password=password, host=host, port=port, database=database,
+               query=query), {}
+
+
+def from_env(environ: Optional[Mapping[str, str]] = None) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """``from_fields`` read from ``SCHEMAGATE_DB_*``; None when ``SCHEMAGATE_DB_TYPE`` is not set."""
+    import os
+    env = os.environ if environ is None else environ
+    if not any(str(env.get(FIELD_ENV[k], "") or "").strip() for k in ("type", "connection")):
+        return None
+    return from_fields({**{k: env.get(v) for k, v in FIELD_ENV.items()}, "_environ": env})
 
 
 def resolve(spec: "str | Mapping[str, Any]") -> Tuple[str, Dict[str, Any]]:
