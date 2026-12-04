@@ -1,4 +1,7 @@
+<img src="docs/media/icon.png" alt="schemagate logo" width="72" align="left">
+
 # schemagate — fewer tokens for text-to-SQL, and only the tables the caller may read
+<br clear="left">
 
 [![PyPI](https://img.shields.io/pypi/v/schemagate.svg)](https://pypi.org/project/schemagate/)
 [![Python](https://img.shields.io/pypi/pyversions/schemagate.svg)](https://pypi.org/project/schemagate/)
@@ -20,6 +23,10 @@ Most text-to-SQL prompts carry the whole schema, and on a big database that is m
 > **Don't want to run it yourself?** [schemagate.app](https://schemagate.app) is the hosted version. Connect PostgreSQL, MySQL, SQL Server, Oracle or a spreadsheet, invite your team, and everyone asks questions in plain English, each person seeing only the data they're allowed to. Free 7-day trial, no card needed, or pay once with the [lifetime deal on AppSumo](https://appsumo.com/pl/lGXuEbqqvt/).
 >
 > [![Watch the 77-second demo of the hosted app: ask a database, an Excel file and a web page in plain English, with per-person access](https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/demo-video.png)](https://youtu.be/5kq7oHxFLQE)
+
+**In VS Code with GitHub Copilot or Claude Code:** install it from the MCP gallery (`@mcp schemagate`), connect your database, and ask follow-up questions in chat. [Setup guide](docs/vscode-copilot-claude-code.md).
+
+[![Watch the 66-second demo: GitHub Copilot and Claude Code asking a live Oracle database, 9 of 35 tables sent](https://raw.githubusercontent.com/ashishsinha1602/schemagate/main/docs/media/schemagate-vscode-oracle-demo.png)](docs/media/schemagate-vscode-oracle-demo.mp4)
 
 > **Putting an agent on your own warehouse?** We set schemagate up on your database, with your access rules, in two weeks for a fixed price: [schemagate.app/pilot](https://schemagate.app/pilot). Built by XMagnet.
 
