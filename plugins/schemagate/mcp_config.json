@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "schemagate": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "schemagate-mcp==1.24.0",
+        "schemagate-mcp"
+      ],
+      "env": {
+        "SCHEMAGATE_DATABASE_URL": "${SCHEMAGATE_DATABASE_URL}",
+        "SCHEMAGATE_MCP_TRANSPORT": "stdio"
+      },
+      "variables": [
+        {
+          "name": "SCHEMAGATE_DATABASE_URL",
+          "title": "Database URL",
+          "description": "Type demo for the built-in sample database, or a SQLAlchemy URL such as postgresql+psycopg://user@host/dbname. Use a read-only database user.",
+          "link": "https://github.com/ashishsinha1602/schemagate#mcp-server-in-one-command"
+        }
+      ]
+    }
+  }
+}

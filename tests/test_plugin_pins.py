@@ -39,3 +39,18 @@ def test_the_claude_plugin_pin_file_follows_too():
     t = (ROOT / "plugins" / "schemagate" / "pyproject.toml").read_text("utf-8")
     assert 'version = "%s"' % _version() in t
     assert '"schemagate-mcp==%s"' % _version() in t
+
+
+def test_the_antigravity_plugin_follows_too():
+    """Antigravity reads .antigravity-plugin/plugin.json and mcp_config.json from the same folder (it ignores
+    .mcp.json). Same server, same pin; the database URL is asked for in its setup dialog, never baked in."""
+    plug = ROOT / "plugins" / "schemagate"
+    doc = json.loads((plug / ".antigravity-plugin" / "plugin.json").read_text("utf-8"))
+    assert doc["version"] == _version() and doc["name"] == "schemagate"
+    assert 120 <= len(doc["description"]) <= 160 and len(doc["suggestedPrompts"]) <= 3
+    assert (plug / doc["logo"]).is_file()
+    args = _args(plug / "mcp_config.json")
+    assert "schemagate-mcp==%s" % _version() in args and args[-1] == "schemagate-mcp"
+    server = json.loads((plug / "mcp_config.json").read_text("utf-8"))["mcpServers"]["schemagate"]
+    asked = {v["name"] for v in server["variables"]}
+    assert server["env"]["SCHEMAGATE_DATABASE_URL"] == "${SCHEMAGATE_DATABASE_URL}" and asked == {"SCHEMAGATE_DATABASE_URL"}
