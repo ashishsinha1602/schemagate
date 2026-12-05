@@ -619,8 +619,13 @@ def from_fields(fields: Mapping[str, Any]) -> Tuple[str, Dict[str, Any]]:
         # host = account identifier (xy12345.us-east-1 or orgname-account); database may be db or db/schema
         if not host:
             raise ConnectError("snowflake needs the account identifier in the host field")
+        # Snowflake requires multi-factor sign-in from people who use a password, so unattended use is a key
+        # pair (or an access token typed as the password). The driver refuses a key file in a URL "for safety
+        # reasons", so `private_key_file=` in the options field is handed over as a connect argument instead.
+        query = dict(query)
+        key_args = {k: query.pop(k) for k in ("private_key_file", "private_key_file_pwd") if k in query}
         return url("snowflake", username=user, password=password, host=host, database=database,
-                   query=query), {}
+                   query=query), key_args
 
     if kind == "databricks":
         # host = workspace host; password = personal access token; options carry http_path; the database

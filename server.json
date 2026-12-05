@@ -69,7 +69,7 @@
         },
         {
           "name": "SCHEMAGATE_DB_PASSWORD",
-          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token",
+          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token. Snowflake: password or access token, empty with a key pair",
           "isRequired": false,
           "isSecret": true
         },
@@ -85,7 +85,7 @@
         },
         {
           "name": "SCHEMAGATE_DB_OPTIONS",
-          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R",
+          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R, and private_key_file=/path/key.p8 for key-pair sign-in",
           "isRequired": false
         },
         {
@@ -187,7 +187,7 @@
         },
         {
           "name": "SCHEMAGATE_DB_PASSWORD",
-          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token",
+          "description": "Password, typed as it is (no URL encoding needed). Databricks: personal access token. Snowflake: password or access token, empty with a key pair",
           "isRequired": false,
           "isSecret": true
         },
@@ -203,7 +203,7 @@
         },
         {
           "name": "SCHEMAGATE_DB_OPTIONS",
-          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R",
+          "description": "Extra settings as key=value&key=value. Databricks: http_path=/sql/1.0/warehouses/<id>. Snowflake: warehouse=WH&role=R, and private_key_file=/path/key.p8 for key-pair sign-in",
           "isRequired": false
         },
         {

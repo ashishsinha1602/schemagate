@@ -28,6 +28,12 @@
   with the reason instead of running without it. On the abbreviated-names test above (118 questions, 75 tables,
   top 5, Gemini 2.5 Flash) reranking raised the every-table rate from 80 to 97 questions, and from 104 to 112 with
   the original names.
+- **Fix: Snowflake key-pair sign-in from the connection fields.** Snowflake requires multi-factor sign-in from
+  people who use a password (a paid account refused the password login with error 390197), so unattended use is a
+  key pair, and the Snowflake driver refuses a key file in a URL "for safety reasons": there was no way to give
+  one in the install form. `private_key_file=/path/key.p8` (and `private_key_file_pwd=`) in the options field is
+  now handed to the driver as a connect argument. Verified against a Snowflake account with a read-only service
+  user. An access token typed as the password works as before.
 ## 1.23.0
 
 - **Connect without writing a URL.** The registry install form (VS Code, GitHub's MCP Registry) now asks for the
