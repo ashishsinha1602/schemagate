@@ -41,9 +41,9 @@ REPO = "https://github.com/ashishsinha1602/schemagate"
 # IndexNow (Bing, Yandex, Naver, Seznam): the key is public by design -- the
 # engine fetches {BASE}/{key}.txt to check the submitter controls the host.
 INDEXNOW_KEY = "6d4ff72eaaf814bda9afbed0eccac1b5"
-TITLE = "schemagate â€” identity-scoped schema selection for text-to-SQL"
+TITLE = "schemagate — identity-scoped schema selection for text-to-SQL"
 DESC = ("Shows the model only the tables this caller may read, before any SQL exists, "
-        "and cuts prompt tokens 65â€“97%. Any SQLAlchemy database. pip install schemagate.")
+        "and cuts prompt tokens 65–97%. Any SQLAlchemy database. pip install schemagate.")
 
 CSS = """
 :root{--ink:#161A22;--muted:#5E6779;--line:#DCE1E9;--accent:#0F7B6C;--bg:#F5F7FA;--panel:#fff}
@@ -142,7 +142,7 @@ def build_index() -> None:
     intro = ('<header class="sg-intro"><h1>schemagate: schema selection for text-to-SQL</h1>'
              f'<p>{html.escape(DESC)} '
              'BIRD dev: 77.1% execution accuracy with one model call per question; UniQL Oracle: 63.7% first try. '
-             '<a href="/schemagate/install/">Install</a> Â· <a href="/schemagate/benchmarks/">Benchmarks</a> Â· '
+             '<a href="/schemagate/install/">Install</a> · <a href="/schemagate/benchmarks/">Benchmarks</a> · '
              f'<a href="{REPO}">GitHub</a></p></header>')
     intro_css = (".sg-intro{padding:10px 16px;border-bottom:1px solid rgba(127,127,127,.25);"
                  "font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}"
@@ -162,7 +162,7 @@ def build_vanna() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "vanna-alternative").mkdir(parents=True, exist_ok=True)
     (SITE / "vanna-alternative" / "index.html").write_text(page(
-        "Vanna AI alternatives after the archive â€” schemagate",
+        "Vanna AI alternatives after the archive — schemagate",
         "Vanna was archived 29 March 2026. What to move to (WrenAI, DB-GPT, DataLine), why "
         "keeping your MIT-licensed fork is a real option, and the one thing none of them do: "
         "apply identity at schema selection rather than at execution.",
@@ -176,7 +176,7 @@ def build_definitions() -> None:
              '<a class="cta" href="/schemagate/install/">Install</a></p>')
     (SITE / "text-to-sql-business-definitions").mkdir(parents=True, exist_ok=True)
     (SITE / "text-to-sql-business-definitions" / "index.html").write_text(page(
-        "Why text-to-SQL gets business questions wrong (measured) â€” schemagate",
+        "Why text-to-SQL gets business questions wrong (measured) — schemagate",
         "Text-to-SQL answered 1 of 21 business questions correctly without definitions and 15 of 21 "
         "with a glossary. The test, the eight planted definitions, and the one pattern it still misses.",
         "/text-to-sql-business-definitions/", body), "utf-8")
@@ -188,7 +188,7 @@ def build_benchmarks() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "benchmarks").mkdir(parents=True, exist_ok=True)
     (SITE / "benchmarks" / "index.html").write_text(page(
-        "schemagate on BIRD, UniQL, Spider and Spider 2.0 â€” execution accuracy and table recall",
+        "schemagate on BIRD, UniQL, Spider and Spider 2.0 — execution accuracy and table recall",
         "BIRD dev 77.1% execution accuracy with one model call per question; BIRD Mini-Dev 81.0 / 72.6 / 72.4 "
         "on SQLite / PostgreSQL / MySQL; UniQL Oracle 63.7% first try; table recall on Spider, BIRD and "
         "Spider 2.0-lite. Scored by each benchmark's own evaluator.",
@@ -215,7 +215,7 @@ def build_local_models() -> None:
              f'<a class="cta" href="{REPO}/blob/main/docs/local-models.md">On GitHub</a></p>')
     (SITE / "local-models").mkdir(parents=True, exist_ok=True)
     (SITE / "local-models" / "index.html").write_text(page(
-        "Text-to-SQL with a local model, no API key â€” schemagate",
+        "Text-to-SQL with a local model, no API key — schemagate",
         "What schemagate does offline already, what a local model downloads, how to point it at "
         "Ollama or LM Studio instead, and what each option actually sends off the machine.",
         "/local-models/", body), "utf-8")
@@ -227,7 +227,7 @@ def build_rls() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "row-level-security").mkdir(parents=True, exist_ok=True)
     (SITE / "row-level-security" / "index.html").write_text(page(
-        "Text-to-SQL and row-level security â€” schemagate",
+        "Text-to-SQL and row-level security — schemagate",
         "Text-to-SQL and row-level security, measured on Oracle 26ai: a caller whose VPD "
         "policy admits no rows still holds SELECT in the data dictionary, so a grant-based "
         "catalogue still shows the model the table. What to do about it, and the fix.",
@@ -240,7 +240,7 @@ def build_langchain() -> None:
              '<a class="cta" href="/schemagate/">Try the demo</a></p>')
     (SITE / "langchain").mkdir(parents=True, exist_ok=True)
     (SITE / "langchain" / "index.html").write_text(page(
-        "LangChain SQL agent with a schema too large for the context window â€” schemagate",
+        "LangChain SQL agent with a schema too large for the context window — schemagate",
         "A LangChain SQL agent sends the model your whole schema, and on a real "
         "database the table listing alone outgrows the context window. "
         "SchemagateRetriever is a drop-in retriever that selects the tables a "
@@ -337,7 +337,7 @@ machine, a server you already run, or a chat window you have open anyway &mdash;
 """
     (SITE / "install").mkdir(parents=True, exist_ok=True)
     (SITE / "install" / "index.html").write_text(page(
-        "Install schemagate â€” Docker, pip, or an OCI stack",
+        "Install schemagate — Docker, pip, or an OCI stack",
         f"Three ways to run schemagate: pip, a Docker image, or a one-click Oracle Cloud "
         f"stack. Version {v}, Apache-2.0, one dependency, no API key needed to select tables.",
         "/install/", body), "utf-8")
@@ -357,13 +357,13 @@ averaged over each schema's golden questions. Reproduce with <code>python tests/
 <p>The selection stays at about six tables however large the schema is, so the saving grows with the
 database. Real databases look like the last row.</p>
 <h2>Your numbers</h2>
-<p>Tokens per question: full schema <input id="tf" type="number" value="16095"> â†’ selected <input id="ts" type="number" value="444">.
+<p>Tokens per question: full schema <input id="tf" type="number" value="16095"> → selected <input id="ts" type="number" value="444">.
 Questions per day <input id="q" type="number" value="5000">. Input price $<input id="p" type="number" step="0.05" value="3.00"> per million tokens.</p>
 <p id="out" style="font-size:20px"></p>
 <p class="muted">This multiplies four numbers you typed; it knows nothing about your provider's actual pricing. The
 <a href="/schemagate/">demo</a> fills the token counts from a live question.</p>
 <h2>Two things that cost nothing</h2>
-<p>The selector never calls a model â€” BM25 plus a hashed embedder, offline, milliseconds. And the optional
+<p>The selector never calls a model — BM25 plus a hashed embedder, offline, milliseconds. And the optional
 one-sentence table descriptions can be written by any chat window you already have instead of an API key:
 <code>schemagate describe</code> prints the prompt and takes the JSON reply.</p>
 <p><a class="cta" href="https://pypi.org/project/schemagate/">pip install schemagate</a><a class="cta" href="{REPO}">GitHub</a></p>
@@ -371,14 +371,14 @@ one-sentence table descriptions can be written by any chat window you already ha
 function m(x){{return x>=1000?"$"+Math.round(x).toLocaleString():"$"+x.toFixed(2)}}
 function r(){{const g=i=>Math.max(0,+document.getElementById(i).value||0);const per=t=>t*g("q")*30/1e6*g("p");
 const f=per(g("tf")),s=per(g("ts"));document.getElementById("out").innerHTML=
-"<s style='color:var(--muted)'>"+m(f)+"</s> â†’ <b style='color:var(--accent)'>"+m(s)+"</b> per month on schema tokens; <b>"+m(Math.max(0,f-s))+"</b> saved"}}
+"<s style='color:var(--muted)'>"+m(f)+"</s> → <b style='color:var(--accent)'>"+m(s)+"</b> per month on schema tokens; <b>"+m(Math.max(0,f-s))+"</b> saved"}}
 for(const i of ["tf","ts","q","p"])document.getElementById(i).oninput=r;r();
 </script>"""
     (SITE / "cost").mkdir(parents=True, exist_ok=True)
     (SITE / "cost" / "index.html").write_text(page(
-        "Text-to-SQL prompt token cost calculator â€” schemagate",
+        "Text-to-SQL prompt token cost calculator — schemagate",
         "Full-schema prompts vs per-question table selection: measured token counts on six schemas "
-        "(65â€“97% fewer tokens) and a calculator for your own volume and price.",
+        "(65–97% fewer tokens) and a calculator for your own volume and price.",
         "/cost/", body), "utf-8")
 
 
@@ -452,7 +452,7 @@ def build_papers() -> None:
         items.append(f'<li><a href="{p["slug"]}/">{html.escape(p["title"])}</a>. Ashish Sinha, '
                      f'{p["date"][:4]}. <a href="{p["slug"]}/{pdf_name}">PDF</a></li>')
     (SITE / "papers" / "index.html").write_text(page(
-        "Papers â€” schemagate", "Reports and preprints on schemagate: text-to-SQL, schema selection and access control.",
+        "Papers — schemagate", "Reports and preprints on schemagate: text-to-SQL, schema selection and access control.",
         "/papers/", "<h1>Papers</h1><ul>" + "".join(items) + "</ul>"), "utf-8")
 
 
