@@ -16,7 +16,7 @@ from collections import Counter
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from .embedder import (Embedder, HashingEmbedder, tokenize, expand_joins,
-                       expand_acronyms)
+                       expand_acronyms, expand_abbreviations)
 from .identity import Principal
 from .models import ObjectDoc, Scored, Selection, allowed, ForeignKey
 from .stores.memory import MemoryStore
@@ -296,6 +296,8 @@ class _BM25:
         toks = tokenize(query)
         q = [_stem(t) for t in expand_joins(toks)]
         q.extend(t for t in expand_acronyms(toks, self.idf) if t not in q)
+        # `cust`, `qty`, `prdct`: the shortened spellings of the question's words, when this index has them
+        q.extend(t for t in expand_abbreviations(toks, self.idf, stem=_stem) if t not in q)
         return q
 
     def explained(self, query: str) -> List[float]:
@@ -411,8 +413,11 @@ def _abstains(index: Optional[_BM25], question: str) -> bool:
     if index is None or not index.idf:
         return False
     best = 0.0
-    for token in tokenize(question):
-        value = index.idf.get(_stem(token))
+    tokens = tokenize(question)
+    # The short forms count as the question's own words here: a question whose only link to this
+    # field is `prdct` for "products" has something discriminating to say, and must be heard.
+    for term in [_stem(t) for t in tokens] + expand_abbreviations(tokens, index.idf, stem=_stem):
+        value = index.idf.get(term)
         if value is not None and value > best:
             best = value
     # A question whose terms are entirely absent from this field scores 0.0

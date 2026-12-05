@@ -261,3 +261,16 @@ def test_the_install_form_offers_every_type_as_a_pick_list():
             if name != "SCHEMAGATE_DB_TYPE":
                 assert not v["isRequired"], name
         assert set(connect.FIELD_ENV.values()) <= set(env)
+
+
+def test_a_snowflake_key_file_is_a_connect_argument_not_a_url_parameter():
+    """snowflake-sqlalchemy refuses `private_key_file` in a URL ("cannot be set via the URL query string for
+    safety reasons"), and Snowflake requires MFA from password users, so without this a key pair could not be
+    used from the form at all. Measured on a paid account: the password login fails with 390197."""
+    url, args = from_fields({"type": "snowflake", "host": "org-acct", "user": "SVC", "database": "DB/SCH",
+                             "options": "warehouse=WH&private_key_file=/keys/k.p8&private_key_file_pwd=s3"})
+    assert args == {"private_key_file": "/keys/k.p8", "private_key_file_pwd": "s3"}
+    assert "private_key" not in url and "warehouse=WH" in url and url.startswith("snowflake://SVC@org-acct/DB/SCH")
+    url, args = from_fields({"type": "snowflake", "host": "org-acct", "user": "u", "password": "p",
+                             "options": "warehouse=WH"})
+    assert args == {} and "warehouse=WH" in url

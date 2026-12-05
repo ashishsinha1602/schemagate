@@ -127,6 +127,98 @@ def expand_acronyms(tokens: List[str], vocab=None, max_run: int = 5) -> List[str
     return out
 
 
+#: Common database shortenings that are not the leading consonants of the word, so no rule derives them:
+#: full word -> the short forms schemas use. Two kinds of word are left out on purpose. Short forms that
+#: are everyday words on their own (`no`, `co`, `pay`, `ship`, `sum`, `tab`) would match prose, not
+#: identifiers. And words that describe an attribute or an aggregate, not a thing (`number`, `name`,
+#: `date`, `code`, `total`, `description`, `status`): nearly every question uses one ("the number of ...")
+#: and their short forms (`num`, `nm`, `dt`, `cd`) end column names on nearly every table, so they point
+#: nowhere. With them in, BEAVER's warehouse lost recall (65.9 -> 64.4 at 10); without them it did not.
+_ABBREVIATIONS = {
+    "account": ("acct", "acc"), "address": ("addr", "adr"), "administrator": ("admin",), "amount": ("amt",),
+    "application": ("app", "appl"), "attribute": ("attr",), "balance": ("bal",), "business": ("biz", "bus"),
+    "category": ("cat", "ctgy", "categ"), "certificate": ("cert",), "claim": ("clm",),
+    "company": ("comp", "cmpy"), "configuration": ("cfg", "config", "conf"), "contract": ("ctr", "cntrct"),
+    "country": ("ctry", "cntry"), "currency": ("curr", "ccy"), "customer": ("cust",),
+    "department": ("dept", "dpt"), "destination": ("dest", "dst"), "diagnosis": ("dx", "diag"),
+    "division": ("div",), "document": ("doc",), "effective": ("eff",), "employee": ("emp", "empl"),
+    "environment": ("env",), "event": ("evt",), "expiration": ("expr",),
+    "frequency": ("freq",), "indicator": ("ind",), "inventory": ("invt",),
+    "language": ("lang",), "location": ("loc",), "maintenance": ("maint",), "manager": ("mgr",),
+    "manufacturer": ("mfr", "mfg"), "material": ("matl", "mat"), "member": ("mbr", "mem"), "message": ("msg",),
+    "operation": ("op", "oper"), "order": ("ord",), "organization": ("org",), "parameter": ("param", "parm"),
+    "patient": ("pat", "pt"), "payment": ("pmt", "pymt"), "phone": ("ph",), "policy": ("pol",),
+    "position": ("pos",), "premium": ("prem",), "previous": ("prev",), "price": ("prc",),
+    "procedure": ("proc", "px"), "product": ("prod",), "project": ("proj", "prj"), "provider": ("prov",),
+    "purchase": ("purch", "po"), "quantity": ("qty", "qnty"), "received": ("rcvd", "recv"),
+    "reference": ("ref",), "request": ("req",), "response": ("resp", "rsp"), "revenue": ("rev",),
+    "salary": ("sal",), "segment": ("seg",), "sequence": ("seq",), "service": ("svc",),
+    "specification": ("spec",), "statistics": ("stats", "stat"), "student": ("stu",), "supplier": ("supp",),
+    "telephone": ("tel",), "temperature": ("temp",), "transaction": ("txn", "trx", "tran", "trans"),
+    "translation": ("xlat",), "user": ("usr",), "vendor": ("vend",), "warehouse": ("whse", "wh"),
+}
+_VOWELS = frozenset("aeiou")
+
+
+def _skeleton(word: str) -> str:
+    """The first letter and then the consonants: `customer` -> `cstmr`, `player` -> `plyr`."""
+    return word[:1] + "".join(c for c in word[1:] if c not in _VOWELS)
+
+
+def _singular(word: str) -> str:
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def expand_abbreviations(tokens: List[str], vocab, stem=None) -> List[str]:
+    """Add the shortened spellings of the question's words that the schema actually uses.
+
+    Real schemas shorten names the way the people who built them did: `CUST_ACCT`, `TXN_AMT`, `ORD_QTY`,
+    `PRDCT_DESC`. The question says "customer", "transaction amount", "quantity ordered". Nothing bridges
+    the two on the lexical side, because `cust` and `customer` are different words to it, and a schema
+    like that usually has no comments to spell them out.
+
+    Two sources, both query side only, both kept only when the index contains the short form:
+
+    * a list of common shortenings no rule derives (`qty`, `amt`, `acct`, `dept`, `mgr`, `txn`);
+    * the leading consonants of the word (`cstmr`, `prdct`, `plyr`, `schl`): at least four letters, at
+      least two shorter than the word, and no vowel after the first letter, which is what makes a token an
+      abbreviation and not a word of its own. Three letters (`str`, `prs`, `cnt`) fit too many words.
+
+    One direction only, long word to short form. The other way (a question that says "qty", a column
+    spelled `quantity`) was measured and found nothing on five benchmarks, so it is not here.
+
+    Without a vocabulary nothing is returned: unlike a joined pair, a shortening is a guess until an
+    identifier confirms it. `stem` is the index's own stemmer, so `trans` is found where the index kept
+    `tran`.
+    """
+    if not vocab:
+        return []
+    out: List[str] = []
+
+    def keep(form: str) -> None:
+        for f in ((form, stem(form)) if stem else (form,)):
+            if f in vocab and f not in out and f not in tokens:
+                out.append(f)
+                return
+
+    for tok in tokens:
+        if not tok.isalpha():
+            continue
+        for word in dict.fromkeys((tok, _singular(tok))):     # a fixed order: the result must not vary by run
+            for short in _ABBREVIATIONS.get(word, ()):
+                keep(short)
+            if len(word) < 6:
+                continue
+            sk = _skeleton(word)
+            for n in range(4, min(len(sk), len(word) - 2) + 1):
+                keep(sk[:n])
+    return out
+
+
 def tokenize(text: str) -> List[str]:
     """Split identifiers into comparable tokens.
 
