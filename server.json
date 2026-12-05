@@ -23,12 +23,12 @@
     "url": "https://github.com/ashishsinha1602/schemagate",
     "source": "github"
   },
-  "version": "1.23.0",
+  "version": "1.24.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.23.0",
+      "version": "1.24.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -99,13 +99,44 @@
           "description": "1 = show each caller only the tables and columns its database GRANTs allow (the client must send the caller's identity)",
           "isRequired": false,
           "default": "0"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_RERANK",
+          "description": "1 = a model reorders the top 20 tables before the pick (better picks on large or cryptic schemas). Needs the three fields below. Sends table names and descriptions, never rows",
+          "isRequired": false,
+          "default": "0"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_PROVIDER",
+          "description": "Model provider for reranking. 'none' = no model, selection stays local",
+          "isRequired": false,
+          "choices": [
+            "none",
+            "anthropic",
+            "openai",
+            "gemini",
+            "oci",
+            "local"
+          ],
+          "default": "none"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_MODEL",
+          "description": "Model name at that provider, as the provider spells it. A small fast model is enough. Empty when the provider is 'none'",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_MCP_API_KEY",
+          "description": "API key for that provider (anthropic, openai, gemini). Empty for none, oci and local, or when the provider's own key variable is already set",
+          "isRequired": false,
+          "isSecret": true
         }
       ]
     },
     {
       "registryType": "pypi",
       "identifier": "schemagate-mcp",
-      "version": "1.23.0",
+      "version": "1.24.0",
       "runtimeHint": "python",
       "transport": {
         "type": "stdio"
@@ -186,6 +217,37 @@
           "description": "1 = show each caller only the tables and columns its database GRANTs allow (the client must send the caller's identity)",
           "isRequired": false,
           "default": "0"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_RERANK",
+          "description": "1 = a model reorders the top 20 tables before the pick (better picks on large or cryptic schemas). Needs the three fields below. Sends table names and descriptions, never rows",
+          "isRequired": false,
+          "default": "0"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_PROVIDER",
+          "description": "Model provider for reranking. 'none' = no model, selection stays local",
+          "isRequired": false,
+          "choices": [
+            "none",
+            "anthropic",
+            "openai",
+            "gemini",
+            "oci",
+            "local"
+          ],
+          "default": "none"
+        },
+        {
+          "name": "SCHEMAGATE_MCP_MODEL",
+          "description": "Model name at that provider, as the provider spells it. A small fast model is enough. Empty when the provider is 'none'",
+          "isRequired": false
+        },
+        {
+          "name": "SCHEMAGATE_MCP_API_KEY",
+          "description": "API key for that provider (anthropic, openai, gemini). Empty for none, oci and local, or when the provider's own key variable is already set",
+          "isRequired": false,
+          "isSecret": true
         }
       ]
     }

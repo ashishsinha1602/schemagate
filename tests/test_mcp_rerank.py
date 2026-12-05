@@ -105,3 +105,85 @@ def test_rerank_without_a_usable_model_stops_the_server(monkeypatch, env):
         monkeypatch.setenv(k, v)
     with pytest.raises(SystemExit, match="SCHEMAGATE_MCP_RERANK=1 needs a model"):
         mcp_server.build_catalog()
+
+
+# The install form (server.json) shows the rerank fields to someone who types no environment variables.
+# A form sends every field, touched or not: the defaults below are what an untouched form produces.
+
+def _form_defaults():
+    import json
+    from pathlib import Path
+    doc = json.loads((Path(__file__).resolve().parent.parent / "server.json").read_text("utf-8"))
+    return [{v["name"]: v for v in pkg["environmentVariables"]} for pkg in doc["packages"]]
+
+
+def test_the_install_form_offers_rerank_off_by_default_in_every_entry():
+    for env in _form_defaults():
+        assert env["SCHEMAGATE_MCP_RERANK"]["default"] == "0"
+        p = env["SCHEMAGATE_MCP_PROVIDER"]
+        assert p["default"] == "none" and p["choices"] == ["none", "anthropic", "openai", "gemini", "oci", "local"]
+        assert env["SCHEMAGATE_MCP_API_KEY"]["isSecret"] and "default" not in env["SCHEMAGATE_MCP_API_KEY"]
+        assert "default" not in env["SCHEMAGATE_MCP_MODEL"]
+        for name in ("SCHEMAGATE_MCP_RERANK", "SCHEMAGATE_MCP_PROVIDER", "SCHEMAGATE_MCP_MODEL",
+                     "SCHEMAGATE_MCP_API_KEY"):
+            assert not env[name]["isRequired"], name
+
+
+def test_an_untouched_form_starts_the_server_with_no_model(monkeypatch):
+    """Every default, and an empty string for each field without one: the server must start and stay local."""
+    for env in _form_defaults():
+        for name, v in env.items():
+            monkeypatch.setenv(name, v.get("default", ""))
+        assert mcp_server._server_provider() is None
+        mcp_server.build_catalog()
+        assert mcp_server.health()["rerank"] is False
+        assert mcp_server.select_schema(QUESTION)["objects"]
+    mcp_server._STATE["rerank"] = False
+
+
+def test_the_forms_every_provider_choice_is_one_the_server_knows(monkeypatch):
+    """No real provider is built here: each class is swapped for a stand-in, so nothing is downloaded or called."""
+    from schemagate.ai import providers
+
+    class Fake:
+        def __init__(self, model, api_key=None):
+            self.model = model
+
+    for cls in ("AnthropicProvider", "OpenAIProvider", "GeminiProvider", "OCIGenAIProvider", "LocalProvider"):
+        monkeypatch.setattr(providers, cls, Fake)
+    monkeypatch.setenv("SCHEMAGATE_MCP_MODEL", "some-model")
+    monkeypatch.delenv("SCHEMAGATE_MCP_API_KEY", raising=False)
+    for choice in _form_defaults()[0]["SCHEMAGATE_MCP_PROVIDER"]["choices"]:
+        monkeypatch.setenv("SCHEMAGATE_MCP_PROVIDER", choice)
+        got = mcp_server._server_provider()            # raises ValueError for a name the server does not know
+        assert (got is None) if choice == "none" else isinstance(got, Fake), choice
+
+
+def test_the_forms_key_field_reaches_the_provider(monkeypatch):
+    from schemagate.ai import providers
+    seen = {}
+
+    class Fake:
+        env_var = "FAKE_API_KEY"
+
+        def __init__(self, model, api_key=None):
+            seen.update(model=model, api_key=api_key)
+
+    monkeypatch.setattr(providers, "AnthropicProvider", Fake)
+    monkeypatch.setenv("SCHEMAGATE_MCP_PROVIDER", " Anthropic ")
+    monkeypatch.setenv("SCHEMAGATE_MCP_MODEL", " m ")
+    monkeypatch.setenv("SCHEMAGATE_MCP_API_KEY", " secret ")
+    assert isinstance(mcp_server._server_provider(), Fake)
+    assert seen == {"model": "m", "api_key": "secret"}
+    monkeypatch.setenv("SCHEMAGATE_MCP_API_KEY", "")
+    mcp_server._server_provider()
+    assert seen["api_key"] is None, "an empty form field must leave the provider's own variable in charge"
+
+
+def test_rerank_switched_on_in_the_form_without_a_provider_says_what_is_missing(monkeypatch):
+    monkeypatch.setenv("SCHEMAGATE_DATABASE_URL", "demo")
+    monkeypatch.setenv("SCHEMAGATE_MCP_RERANK", "1")
+    monkeypatch.setenv("SCHEMAGATE_MCP_PROVIDER", "none")
+    monkeypatch.setenv("SCHEMAGATE_MCP_MODEL", "")
+    with pytest.raises(SystemExit, match="SCHEMAGATE_MCP_RERANK=1 needs a model"):
+        mcp_server.build_catalog()

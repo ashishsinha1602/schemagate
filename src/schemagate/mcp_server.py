@@ -191,14 +191,17 @@ def _server_provider():
     """The model this server is configured with, or None.
 
     ``SCHEMAGATE_MCP_PROVIDER`` and ``SCHEMAGATE_MCP_MODEL``, the key from the
-    provider's usual environment variable. Shared by `answer` (to write SQL)
-    and, with ``SCHEMAGATE_MCP_RERANK``, `select_schema` (to reorder the
-    shortlist), so the two can never be configured differently by accident.
+    provider's usual environment variable, or from ``SCHEMAGATE_MCP_API_KEY``
+    (one field an install form can show whatever the provider). Shared by
+    `answer` (to write SQL) and, with ``SCHEMAGATE_MCP_RERANK``,
+    `select_schema` (to reorder the shortlist), so the two can never be
+    configured differently by accident. An install form sends its untouched
+    fields too, so an empty value and the form's ``none`` both mean "not set".
     Raises ValueError for a provider name it does not know.
     """
-    name = os.environ.get("SCHEMAGATE_MCP_PROVIDER")
-    model = os.environ.get("SCHEMAGATE_MCP_MODEL")
-    if not name or not model:
+    name = (os.environ.get("SCHEMAGATE_MCP_PROVIDER") or "").strip()
+    model = (os.environ.get("SCHEMAGATE_MCP_MODEL") or "").strip()
+    if not name or name.lower() == "none" or not model:
         return None
     from .ai import providers as _p
     classes = {"anthropic": _p.AnthropicProvider, "openai": _p.OpenAIProvider,
@@ -207,6 +210,9 @@ def _server_provider():
     cls = classes.get(name.lower())
     if cls is None:
         raise ValueError(f"unknown provider {name!r}")
+    key = (os.environ.get("SCHEMAGATE_MCP_API_KEY") or "").strip()
+    if key and getattr(cls, "env_var", None):       # the providers that take a key; oci and local do not
+        return cls(model=model, api_key=key)
     return cls(model=model)
 
 

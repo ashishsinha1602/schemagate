@@ -1315,6 +1315,54 @@ if (typeof module === "object" && module.exports) module.exports = blakejs;
       }
     return out;
   }
+  // embedder.py's _ABBREVIATIONS and expand_abbreviations: the shortened spellings of the question's words
+  // (`cust`, `qty`, `prdct`) that the index actually contains. Same table, same order, same rules.
+  const ABBREVIATIONS = {
+    account: ["acct", "acc"], address: ["addr", "adr"], administrator: ["admin"], amount: ["amt"],
+    application: ["app", "appl"], attribute: ["attr"], balance: ["bal"], business: ["biz", "bus"],
+    category: ["cat", "ctgy", "categ"], certificate: ["cert"], claim: ["clm"], company: ["comp", "cmpy"],
+    configuration: ["cfg", "config", "conf"], contract: ["ctr", "cntrct"], country: ["ctry", "cntry"],
+    currency: ["curr", "ccy"], customer: ["cust"], department: ["dept", "dpt"], destination: ["dest", "dst"],
+    diagnosis: ["dx", "diag"], division: ["div"], document: ["doc"], effective: ["eff"],
+    employee: ["emp", "empl"], environment: ["env"], event: ["evt"],
+    expiration: ["expr"], frequency: ["freq"], indicator: ["ind"], inventory: ["invt"],
+    language: ["lang"], location: ["loc"], maintenance: ["maint"], manager: ["mgr"],
+    manufacturer: ["mfr", "mfg"], material: ["matl", "mat"], member: ["mbr", "mem"], message: ["msg"],
+    operation: ["op", "oper"], order: ["ord"], organization: ["org"], parameter: ["param", "parm"],
+    patient: ["pat", "pt"], payment: ["pmt", "pymt"], phone: ["ph"], policy: ["pol"], position: ["pos"],
+    premium: ["prem"], previous: ["prev"], price: ["prc"], procedure: ["proc", "px"], product: ["prod"],
+    project: ["proj", "prj"], provider: ["prov"], purchase: ["purch", "po"], quantity: ["qty", "qnty"],
+    received: ["rcvd", "recv"], reference: ["ref"], request: ["req"], response: ["resp", "rsp"],
+    revenue: ["rev"], salary: ["sal"], segment: ["seg"], sequence: ["seq"], service: ["svc"],
+    specification: ["spec"], statistics: ["stats", "stat"], student: ["stu"], supplier: ["supp"],
+    telephone: ["tel"], temperature: ["temp"], transaction: ["txn", "trx", "tran", "trans"],
+    translation: ["xlat"], user: ["usr"], vendor: ["vend"], warehouse: ["whse", "wh"],
+  };
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function skeleton(word) { return word.slice(0, 1) + word.slice(1).replace(/[aeiou]/g, ""); }
+  function singular(word) {
+    if (word.length > 4 && word.endsWith("ies")) return word.slice(0, -3) + "y";
+    if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
+    return word;
+  }
+  function expandAbbreviations(tokens, vocab, stem) {
+    if (!vocab || !vocab.size) return [];
+    const out = [];
+    const keep = (form) => {
+      for (const f of (stem ? [form, stem(form)] : [form]))
+        if (vocab.has(f) && !out.includes(f) && !tokens.includes(f)) { out.push(f); return; }
+    };
+    for (const tok of tokens) {
+      if (!/^\p{L}+$/u.test(tok)) continue;
+      for (const word of new Set([tok, singular(tok)])) {
+        if (hasOwn(ABBREVIATIONS, word)) for (const s of ABBREVIATIONS[word]) keep(s);
+        if (word.length < 6) continue;
+        const sk = skeleton(word);
+        for (let n = 4; n <= Math.min(sk.length, word.length - 2); n++) keep(sk.slice(0, n));
+      }
+    }
+    return out;
+  }
   function expandJoins(tokens, vocab, maxLen = 14) {
     const out = tokens.slice();
     for (let i = 0; i + 1 < tokens.length; i++) {
@@ -1489,6 +1537,7 @@ if (typeof module === "object" && module.exports) module.exports = blakejs;
       const toks = tokenize(query);
       const q = expandJoins(toks).map(stemToken);
       for (const a of expandAcronyms(toks, this.idf)) if (!q.includes(a)) q.push(a);
+      for (const a of expandAbbreviations(toks, this.idf, stemToken)) if (!q.includes(a)) q.push(a);
       return q;
     }
     // How much of the question each document accounts for, 0..1: its share
@@ -1522,7 +1571,10 @@ if (typeof module === "object" && module.exports) module.exports = blakejs;
   function abstains(bm, question) {
     if (!bm || !bm.idf.size) return false;
     let best = 0.0;
-    for (const t of tokenize(question)) { const v = bm.idf.get(stemToken(t)); if (v !== undefined && v > best) best = v; }
+    const toks = tokenize(question);
+    for (const t of toks.map(stemToken).concat(expandAbbreviations(toks, bm.idf, stemToken))) {
+      const v = bm.idf.get(t); if (v !== undefined && v > best) best = v;
+    }
     return best < ABSTAIN_MIN_IDF;
   }
   // How much of its vote a lexical channel keeps per object (catalog.py's _share_vote).
