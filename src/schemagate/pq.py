@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
-__all__ = ["ALGORITHM", "CONTEXT", "GENESIS", "Signer", "Verifier", "VerifyReport",
+__all__ = ["ALGORITHM", "CONTEXT", "GENESIS", "Signer", "Verifier", "VerifyReport", "check_receipt", "result_digest",
            "generate_keypair", "load_signer", "load_verifier", "seal", "verify_files", "head_of"]
 
 ALGORITHM = "ML-DSA-65"
@@ -290,6 +290,77 @@ def verify_files(paths: List[os.PathLike], verifier: Verifier, head: Optional[st
                 rep.fail("--head", 0, f"the log no longer contains record {hseq_i} as recorded "
                                       "(newest records removed, or the log was rewritten)")
     return rep
+
+
+def result_digest(columns: Any, rows: Any, nonce: str) -> str:
+    """SHA-256 of one answer, salted with the receipt's nonce.
+
+    The audit log never holds rows. It holds this digest, so whoever was handed the answer *and* its receipt
+    can show the log is about exactly those rows, and nobody reading the log can work the rows out: without the
+    nonce (which is in the receipt, never in the log) a small result cannot be guessed and checked.
+
+    The rows are hashed in the form a client receives them (JSON, as the MCP transport writes it), so the check
+    can be repeated from a saved answer with nothing but this function.
+    """
+    body = {"columns": columns, "rows": rows}
+    try:
+        from pydantic_core import to_json
+        plain = json.loads(to_json(body, fallback=str))
+    except ImportError:                                   # library use without the MCP extra
+        plain = json.loads(json.dumps(body, default=str))
+    data = json.dumps(plain, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(str(nonce).encode("utf-8") + b"\n" + data).hexdigest()
+
+
+def check_receipt(answer: Mapping[str, Any], paths: List[os.PathLike], verifier: Verifier) -> Dict[str, Any]:
+    """Check one answer's receipt against the signed log.
+
+    ``answer`` is what the tool returned (it carries ``receipt``; with ``columns`` and ``rows`` the result is
+    checked too), or the bare receipt. Four things have to hold: the log itself verifies (every record, the
+    whole chain); it contains the record the receipt names, unchanged; that record is signed with the given
+    key; and, when the answer's rows are given, they are the rows the record was written about.
+    """
+    receipt = answer.get("receipt") if isinstance(answer.get("receipt"), Mapping) else answer
+    out: Dict[str, Any] = {"ok": False, "problems": []}
+    try:
+        seq, want = int(receipt["seq"]), str(receipt["hash"])
+    except (KeyError, TypeError, ValueError):
+        out["problems"].append("not a receipt: it needs seq and hash")
+        return out
+    rep = verify_files(paths, verifier)
+    if not rep.ok:
+        out["problems"].append("the log does not verify: %s" % rep.problems[0]["reason"])
+    found: Optional[Dict[str, Any]] = None
+    for p in paths:
+        with Path(p).open("r", encoding="utf-8") as fh:
+            for raw in fh:
+                try:
+                    rec = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and rec.get("seq") == seq and "sig" in rec:
+                    found = rec
+    if found is None:
+        out["problems"].append(f"the log has no signed record {seq}")
+        return out
+    if found.get("hash") != want:
+        out["problems"].append(f"record {seq} in the log is not the one this receipt was issued for")
+    if receipt.get("key") and receipt["key"] != verifier.key_id:
+        out["problems"].append("the receipt names a different signing key than the one given")
+    out["record"] = {k: v for k, v in found.items() if k not in ("sig", "prev")}
+    if "rows" in answer and "columns" in answer:
+        if not found.get("result_sha256"):
+            out["problems"].append("the record holds no result digest to check the rows against")
+        elif not receipt.get("nonce"):
+            out["problems"].append("the receipt has no nonce, so the rows cannot be checked")
+        else:
+            out["result_checked"] = True
+            if result_digest(answer["columns"], answer["rows"], receipt["nonce"]) != found["result_sha256"]:
+                out["problems"].append("these are not the rows the record was written about")
+    else:
+        out["result_checked"] = False
+    out["ok"] = not out["problems"]
+    return out
 
 
 def head_of(paths: List[os.PathLike]) -> Optional[str]:

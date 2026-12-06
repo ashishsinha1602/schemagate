@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Answer receipts.** With a signing key (`SCHEMAGATE_AUDIT_SIGNING_KEY`), every `run_query` and `answer` reply
+  now carries a `receipt`: the audit record's sequence number and hash, the key id, and a nonce (about 160
+  characters; the kilobyte-sized signature stays in the log). The record holds a salted SHA-256 of the returned
+  rows, never the rows, and the salt is only in the receipt, so a small result cannot be guessed from the log.
+  `schemagate audit receipt <saved answer> <log...> --public-key <pem>` checks four things: the whole log
+  verifies, it contains the record the receipt names, that record is unchanged, and the saved rows are the rows
+  it was written about. It prints who asked, with which roles, the SQL, the tables and the row count. Changed
+  rows, a receipt moved from another answer, an edited log and an invented receipt each fail with the reason.
+  Refusals get a receipt too. Without a signing key nothing changes: no receipt, no extra tokens.
+
 ## 1.24.0
 
 - **Questions in plain words now find tables with shortened names.** Warehouse and ERP schemas spell `customer` as
