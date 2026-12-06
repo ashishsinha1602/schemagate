@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, List, Optional, Sequence
 
 from .embedder import tokenize
-from .models import _sentence
+from .models import VIEW_KINDS, _sentence
 
 #: Column names that say nothing about what a table is for.
 _HOUSEKEEPING = frozenset({
@@ -176,7 +176,7 @@ def synthesize(cat, principal=None, joins_per_table: int = 2) -> List[Golden]:
         cols = _distinctive_columns(d, df)
         detail = ", ".join(_column_words(c) for c in cols)
         q = f"{head}: {detail}" if detail else head
-        out.append(Golden(q, [d.qname], "view" if d.kind == "VIEW" else "table", source=d.qname))
+        out.append(Golden(q, [d.qname], "view" if d.kind in VIEW_KINDS else "table", source=d.qname))
         seen = set()
         for fk in d.foreign_keys:
             ref = by_name.get((fk.ref_table or "").lower()) or by_name.get((fk.ref_table or "").split(".")[-1].lower())
