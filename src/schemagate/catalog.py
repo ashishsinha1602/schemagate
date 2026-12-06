@@ -1537,7 +1537,8 @@ class Catalog:
                expand_fks: bool = True, pin: Optional[Sequence[str]] = None,
                vector_weight: float = 1.0, lexical_weight: float = 0.5,
                reranker=None, rerank_candidates: int = 20,
-               expand_inward: int = 0) -> Selection:
+               expand_inward: int = 0,
+               remembered: Optional[Sequence[str]] = None) -> Selection:
         """``reranker`` is any provider with ``.complete(system, prompt)``.
 
         ``lexical_weight`` is the body channel's vote (name and column names,
@@ -1951,6 +1952,20 @@ class Catalog:
                 d = self._docs[q]
                 if any((fk.ref_table or "").split(".")[-1].lower() in picked for fk in d.foreign_keys):
                     chosen.append(Scored(d, sc_val, "fk"))
+                    taken.add(q)
+
+        # Tables that queries for similar past questions read (`learn.Memory.tables_for`). Added last and on
+        # top of ``top_k``, never in place of a ranked pick. As a `pin` they took a slot each, and a question
+        # that merely resembled an old one lost a table it needed: on BIRD dev pooled (75 tables, top_k 5),
+        # 77 remembered queries took "every needed table" from 88.5% down to 83.4%. On top, the same memory
+        # gives 92.0% for 0.45 of a table more per question (`benchmarks/learning_curve.py`). Same gate as
+        # everything else: only what this caller may see.
+        for name in (remembered or []):
+            low = str(name).lower()
+            for q in allowed:
+                d = self._docs[q]
+                if (q.lower() == low or d.name.lower() == low) and q not in taken:
+                    chosen.append(Scored(d, 0.0, "pinned"))
                     taken.add(q)
 
         # Whether anything at all is withheld from this caller -- a yes/no, never which object.

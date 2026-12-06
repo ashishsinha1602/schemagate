@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- **The server now learns from the queries your agent runs, and learning no longer costs a table.** Two changes.
+  First, a client that writes its own SQL (Claude, Cursor, Copilot, Antigravity: `select_schema`, then
+  `run_query`) never called `answer`, so nothing it ran was remembered. Now a query is remembered as the answer
+  to the question it was written for when the same caller asked that question in the last 15 minutes, every
+  table the query reads was in that selection, and it returned rows. A query over tables no recent question
+  was given, an empty result, a refused query and another caller's query are not remembered.
+  `SCHEMAGATE_LEARN_FROM_RUNS=0` turns it off. As before, only the question and the SQL are kept, never rows,
+  in memory unless `SCHEMAGATE_MEMORY` names a file.
+  Second, a remembered table used to take one of the `top_k` slots, so a question that only resembled an old
+  one could lose a table it needed. Measured on BIRD dev, all 11 databases pooled into one 75-table catalog,
+  half of each database's questions as history and the other half (767) as the test, `top_k=5`, default
+  embedder (`benchmarks/learning_curve.py`): with 77 remembered queries the old behaviour took "every needed
+  table is in the selection" from 88.5% down to 83.4%, and it needed 385 to get back to 88.5%. Remembered
+  tables are now added on top of the ranking's picks (`Catalog.select(remembered=...)`), from the single most
+  similar remembered question:
+
+  | remembered queries | every needed table | tables per answer |
+  |---|---|---|
+  | 0 | 88.5% | 7.43 |
+  | 77 | 92.0% | 7.88 |
+  | 193 | 92.4% | 7.78 |
+  | 385 | 94.1% | 7.76 |
+  | 770 | 94.0% | 7.74 |
+
+  Without memory, `top_k=8` reaches 93.6% at 12.12 tables per answer. The history here is BIRD's reference SQL,
+  which is correct by construction; a real history is whatever ran, so treat the table as what correct history
+  is worth. Visibility is unchanged: a remembered table is added only for a caller who may see it.
+  `select(pin=...)` for hand-written pins behaves as before.
 - **Answer receipts.** With a signing key (`SCHEMAGATE_AUDIT_SIGNING_KEY`), every `run_query` and `answer` reply
   now carries a `receipt`: the audit record's sequence number and hash, the key id, and a nonce (about 160
   characters; the kilobyte-sized signature stays in the log). The record holds a salted SHA-256 of the returned
