@@ -145,8 +145,8 @@ def _read_session(engine, timeout: Optional[float]) -> Iterator[Any]:
 
 
 def _execute(conn, sql: str):
-    from sqlalchemy import text
-    return conn.execute(text(sql))
+    from .answer import as_statement
+    return conn.execute(as_statement(sql))
 
 
 def _has_top_level_order_by(sql: str) -> bool:
