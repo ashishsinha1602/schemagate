@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.25.0
 
 - **The server now learns from the queries your agent runs, and learning no longer costs a table.** Two changes.
   First, a client that writes its own SQL (Claude, Cursor, Copilot, Antigravity: `select_schema`, then
