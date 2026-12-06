@@ -2227,7 +2227,7 @@ if (typeof module === "object" && module.exports) module.exports = blakejs;
 
   function highlight(ddl){
     return esc(ddl).replace(/^(--.*)$/gm,'<span class="c">$1</span>')
-      .replace(/^(TABLE|VIEW|ENDPOINT) ([^\s(]+)/gm,'<span class="k">$1</span> <span class="n">$2</span>');
+      .replace(/^(MATERIALIZED VIEW|STREAMING TABLE|TABLE|VIEW|ENDPOINT) ([^\s(]+)/gm,'<span class="k">$1</span> <span class="n">$2</span>');
   }
   let lastTokens = null;
   function money(x){ return x >= 1000 ? "$"+Math.round(x).toLocaleString() : "$"+x.toFixed(2); }

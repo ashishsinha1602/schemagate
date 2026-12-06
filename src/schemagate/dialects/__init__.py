@@ -20,6 +20,27 @@ FILL_UNKNOWN_TYPES: Dict[str, Callable] = {}
 INTERNAL_SCHEMA: Dict[str, Callable] = {}
 #: dialect name -> callable(engine) -> {(schema, object name)} to leave out
 MAINTAINED_OBJECTS: Dict[str, Callable] = {}
+#: Dialects whose column types are shown as the dialect itself spells them, not as SQLAlchemy's generic
+#: name. The Databricks dialect reflects TIMESTAMP and STRING into classes whose plain ``str()`` is
+#: ``DATETIME`` and ``VARCHAR`` -- neither is a Databricks type, so a model shown them could write a
+#: cast the warehouse rejects. Compiled against the dialect they come out as ``TIMESTAMP`` and ``STRING``.
+#: Opt-in per dialect because compiling changes the text for every column, and so the description cache.
+NATIVE_TYPE_NAMES: Set[str] = {"databricks"}
+#: dialect name -> callable(engine, schema) -> {object name: kind} for objects the table and view lists
+#: cannot tell apart, such as a Databricks streaming table (listed as a plain table). Only relabels:
+#: an object the lists did not return is never added here.
+OBJECT_KINDS: Dict[str, Callable] = {}
+
+
+def object_kinds(engine, schema: Optional[str]) -> Dict[str, str]:
+    """``{name: kind}`` from the dialect's hook, or ``{}`` -- never raises."""
+    hook = OBJECT_KINDS.get(engine.dialect.name)
+    if hook is None:
+        return {}
+    try:
+        return dict(hook(engine, schema) or {})
+    except Exception:                                    # noqa: BLE001 -- a label is an enrichment
+        return {}
 
 
 def is_internal_schema(engine, schema: Optional[str]) -> bool:
@@ -181,3 +202,4 @@ from . import oracle as _oracle  # noqa: E402,F401  (registers its hooks)
 from . import postgresql as _postgresql  # noqa: E402,F401  (same)
 from . import mssql as _mssql  # noqa: E402,F401  (same)
 from . import duckdb as _duckdb  # noqa: E402,F401  (same)
+from . import databricks as _databricks  # noqa: E402,F401  (same)
