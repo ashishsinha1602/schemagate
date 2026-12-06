@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: a colon inside a string no longer breaks a query.** `run_query` (and `answer`, `explain_query`,
+  `compare_queries`, `optimize_query`) passed the SQL through SQLAlchemy's `text()`, which reads `:name` as a
+  parameter even inside a string literal and drops a backslash written before a colon. BIRD's
+  `WHERE time LIKE '_:%:__.___'` (formula_1, questions 938 and 990) was rejected with "a value is required for
+  bind parameter '__'", and `WHERE note = 'at :noon'` would have been too. The SQL is now escaped so the
+  database receives exactly what was written (`answer.as_statement`). Checked by compiling 13 awkward
+  statements for SQLite, PostgreSQL, MySQL, SQL Server and Oracle, and by running them on live PostgreSQL,
+  MySQL, SQL Server and the BIRD SQLite files. Casts (`::int`) and times (`'09:30:00'`) are unchanged.
+
 ## 1.24.0
 
 - **Questions in plain words now find tables with shortened names.** Warehouse and ERP schemas spell `customer` as
