@@ -1063,11 +1063,42 @@ def _audited(tool: str, sig, args, kwargs, result: Dict[str, Any]) -> Dict[str, 
         except Exception:                            # noqa: BLE001
             named = dict(kwargs)                     # audit still happens
         try:
-            _audit().record(summarize(tool, named, result))
+            result = _recorded(tool, summarize(tool, named, result), result)
         except Exception:                            # noqa: BLE001
             log.exception("audit record failed")    # never the caller's problem
     if isinstance(result, dict):
         return {k: v for k, v in result.items() if not k.startswith("_")}
+    return result
+
+
+#: Tools whose answer carries a receipt when the audit log is signed.
+RECEIPTED = ("run_query", "answer")
+
+
+def _recorded(tool: str, rec: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+    """Write the audit record and, when the log is signed, give the caller a receipt for it.
+
+    The receipt is the record's place in the chain and its hash: enough for anyone holding the log and the
+    public key to find the signed record of this exact call (`schemagate audit receipt`). The signature stays
+    in the log; it is several kilobytes and the reader here is a model paying per token. For an answer with
+    rows the record also holds a salted digest of them (`pq.result_digest`) and the receipt holds the salt, so
+    the rows a person was shown can be tied to the record without the log ever holding a row.
+
+    No signing key, no receipt: an unsigned receipt proves nothing and would only look as if it did.
+    """
+    audit = _audit()
+    nonce = None
+    if audit.signer is not None and tool in RECEIPTED and "rows" in result and "columns" in result:
+        import secrets
+        from . import pq
+        nonce = secrets.token_hex(16)
+        rec["result_sha256"] = pq.result_digest(result["columns"], result["rows"], nonce)
+    rec = audit.record(rec)
+    if audit.signer is not None and tool in RECEIPTED and rec.get("sig"):
+        receipt = {"seq": rec["seq"], "hash": rec["hash"], "key": rec["key"]}
+        if nonce:
+            receipt["nonce"] = nonce
+        result = dict(result, receipt=receipt)
     return result
 
 

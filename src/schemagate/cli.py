@@ -459,7 +459,48 @@ def cmd_audit(args) -> int:
             print(h)
             return 0
         if not args.public_key:
-            sys.exit("schemagate: audit verify needs --public-key")
+            sys.exit(f"schemagate: audit {args.action} needs --public-key")
+        if args.action == "receipt":
+            if len(args.logs) < 2:
+                sys.exit("schemagate: audit receipt needs the saved answer (or receipt) and then the log file(s)")
+            try:
+                answer = json.loads(open(args.logs[0], encoding="utf-8").read())
+            except ValueError:
+                sys.exit(f"schemagate: {args.logs[0]} is not JSON")
+            if isinstance(answer, dict) and isinstance(answer.get("result"), dict):
+                answer = answer["result"]                 # a saved MCP reply wraps the tool's answer
+            if not isinstance(answer, dict):
+                sys.exit(f"schemagate: {args.logs[0]} is not a saved answer or receipt")
+            out = pq.check_receipt(answer, args.logs[1:], pq.load_verifier(args.public_key))
+            if args.json:
+                print(json.dumps(out, indent=2))
+                return 0 if out["ok"] else 1
+            r = out.get("record") or {}
+            if out["ok"]:
+                print(f"OK  record {r.get('seq')} is in the signed log, unchanged ({pq.ALGORITHM})")
+            else:
+                print("FAILED  " + "; ".join(out["problems"]))
+                if r:
+                    print("    the record as the log holds it now (it did not check out, so do not rely on it):")
+            if r:
+                who = r.get("principal") or "(no principal given)"
+                roles = ", ".join(r.get("roles") or []) or "none"
+                print(f"    when     {r.get('ts')}")
+                print(f"    who      {who}   roles: {roles}")
+                print(f"    tool     {r.get('tool')}")
+                if r.get("sql"):
+                    print(f"    sql      {r['sql']}")
+                if r.get("tables"):
+                    print(f"    tables   {', '.join(r['tables'])}")
+                if r.get("refused"):
+                    print(f"    refused  {r['refused']}")
+                elif "row_count" in r:
+                    print(f"    rows     {r['row_count']}" + ("  (truncated)" if r.get("truncated") else ""))
+                if out.get("result_checked") and out["ok"]:
+                    print("    result   these are the rows that record was written about")
+                elif not out.get("result_checked"):
+                    print("    result   not checked (no rows in the file given)")
+            return 0 if out["ok"] else 1
         rep = pq.verify_files(args.logs, pq.load_verifier(args.public_key), head=args.head)
     except (RuntimeError, ValueError, FileExistsError, FileNotFoundError) as e:
         sys.exit(f"schemagate: {e}")
@@ -845,7 +886,7 @@ def build_parser() -> argparse.ArgumentParser:
                     "verify checks every record's hash, signature and place in the chain. "
                     "head prints the newest SEQ:HASH to keep somewhere else, so a later "
                     "verify --head can tell if the newest records were removed.")
-    audit.add_argument("action", choices=("keygen", "verify", "head"))
+    audit.add_argument("action", choices=("keygen", "verify", "head", "receipt"))
     audit.add_argument("logs", nargs="*", metavar="LOG",
                        help="verify/head: audit log files, oldest first (e.g. audit.jsonl.1 audit.jsonl)")
     audit.add_argument("--out", metavar="DIR", help="keygen: where to write the key pair (default: current directory)")

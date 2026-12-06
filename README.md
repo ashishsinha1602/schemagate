@@ -1289,6 +1289,29 @@ schemagate audit verify ~/.schemagate/audit.jsonl --public-key ./keys/audit-sign
 schemagate audit head ~/.schemagate/audit.jsonl     # keep this SEQ:HASH elsewhere
 ```
 
+**Every answer comes with a receipt.** With signing on, each `run_query` and
+`answer` reply carries a short `receipt` (about 160 characters): the record's
+place in the chain, its hash, the key, and a nonce. The log holds a salted
+digest of the rows, never the rows. Whoever keeps the answer can later prove,
+to someone who trusts neither them nor the model, who asked, with which roles,
+what SQL ran and that these are exactly the rows that came back; a refusal has
+a receipt too. Without the nonce, nobody reading the log can work a result out
+from its digest.
+
+```bash
+schemagate audit receipt answer.json ~/.schemagate/audit.jsonl --public-key ./keys/audit-signing-key.pub.pem
+# OK  record 1 is in the signed log, unchanged (ML-DSA-65)
+#     when     2026-12-06T00:33:55.774+00:00
+#     who      okta:ana   roles: sales
+#     sql      SELECT * FROM crm_customer ORDER BY 1 LIMIT 5
+#     rows     5
+#     result   these are the rows that record was written about
+```
+
+A receipt proves what the server recorded and returned. It does not prove the
+caller was who they said they were (that is the identity layer's job), and no
+signing key means no receipt.
+
 What it does not claim: someone who can write the file can still delete the
 *newest* records, because a shorter chain is still a valid chain. Keep the
 `head` somewhere else (a ticket, another system) and `verify --head SEQ:HASH`
