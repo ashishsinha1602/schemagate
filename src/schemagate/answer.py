@@ -427,6 +427,26 @@ def _clear_time(conn) -> None:
         pass
 
 
+#: The colons SQLAlchemy's `text()` rewrites: a colon followed by a run of word characters (or none) that is
+#: not then followed by another colon or word character. Before a name it is read as a bound parameter; with a
+#: backslash in front, the backslash is removed. It does both inside string literals too.
+_TEXT_COLON = re.compile(r":(?=[\w$]*(?![:\w$]))", re.UNICODE)
+
+
+def as_statement(sql: str):
+    """``sql`` as a SQLAlchemy statement that the database receives exactly as written.
+
+    `text()` reads ``:name`` as a parameter to be bound, inside string literals too, so BIRD's
+    ``WHERE time LIKE '_:%:__.___'`` (a lap time) failed with "a value is required for bind parameter '__'",
+    and it turns ``\\:`` into ``:``, so a literal backslash before a colon was silently dropped. A user's SQL
+    never has parameters -- nothing is ever bound to it -- so a backslash goes in front of every colon `text()`
+    would rewrite, and `text()` takes exactly that backslash back out. Casts (``::int``) and times
+    (``'09:30:00'``) keep their inner colons untouched; nothing else in the statement changes.
+    """
+    from sqlalchemy import text
+    return text(_TEXT_COLON.sub(lambda m: "\\:", sql))
+
+
 def run_sql(engine, sql: str, limit: int = 50, timeout: Optional[float] = None
             ) -> Tuple[List[str], List[Sequence[Any]]]:
     """Execute a checked read and return ``(column names, rows)``.
@@ -437,14 +457,12 @@ def run_sql(engine, sql: str, limit: int = 50, timeout: Optional[float] = None
     allows it; deep mode uses it so a slow exploring read cannot hold a
     question for minutes.
     """
-    from sqlalchemy import text
-
     sql = check_read_only(sql, getattr(getattr(engine, "dialect", None), "name", "") or "")
     with engine.connect() as conn:
         if timeout:
             _limit_time(conn, timeout)
         try:
-            result = conn.execute(text(sql))
+            result = conn.execute(as_statement(sql))
             cols = list(result.keys())
             rows = result.fetchmany(limit)
         finally:

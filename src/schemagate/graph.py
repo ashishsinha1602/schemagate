@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 from .embedder import tokenize
+from .models import VIEW_KINDS
 from .ontology import STOP, phrase_key
 
 #: SQLAlchemy dialect name -> sqlglot's.
@@ -244,7 +245,7 @@ def build_graph(cat, principal=None, dialect: Optional[str] = None) -> PropertyG
         return all((n or "").lower() in columns.get(q, ()) for n in names)
 
     for q, d in shown.items():
-        g.add_node(f"object:{q}", {"VIEW": "View", "ENDPOINT": "Endpoint"}.get(d.kind, "Table"),
+        g.add_node(f"object:{q}", {"VIEW": "View", "MATERIALIZED VIEW": "View", "ENDPOINT": "Endpoint"}.get(d.kind, "Table"),
                    name=d.name, schema=d.schema, qname=q, row_estimate=d.row_estimate,
                    description=d.hint or d.description)
         for c in d.visible_columns(principal):
@@ -264,7 +265,7 @@ def build_graph(cat, principal=None, dialect: Optional[str] = None) -> PropertyG
 
     unread: List[str] = []
     for q, d in shown.items():
-        if d.kind != "VIEW" or not d.definition:
+        if d.kind not in VIEW_KINDS or not d.definition:
             continue
         facts = read_view(d.definition, dialect)
         if facts is None:
@@ -505,7 +506,7 @@ def pull_concepts(cat, dialect: Optional[str] = None) -> PullReport:
     # Tables only: a view repeating a column does not give the name a second meaning.
     column_uses: Dict[str, int] = {}
     for d in docs:
-        if d.kind != "VIEW":
+        if d.kind not in VIEW_KINDS:
             for c in d.columns:
                 column_uses[c.name.lower()] = column_uses.get(c.name.lower(), 0) + 1
 
@@ -531,7 +532,7 @@ def pull_concepts(cat, dialect: Optional[str] = None) -> PullReport:
 
     unread: List[str] = []
     for d in docs:
-        if d.kind != "VIEW" or not d.definition:
+        if d.kind not in VIEW_KINDS or not d.definition:
             continue
         facts = read_view(d.definition, dialect)
         if facts is None:

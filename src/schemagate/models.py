@@ -174,12 +174,17 @@ POLICY_NOTE = ("rows are filtered per caller by a row-level policy; "
                "an empty result may be the filter, not an absence")
 
 
+#: The kinds whose ``definition`` is a SELECT over other objects. A materialized view stores its rows
+#: but is defined like a view, so lineage and the definition index treat it as one.
+VIEW_KINDS = ("VIEW", "MATERIALIZED VIEW")
+
+
 @dataclass
 class ObjectDoc:
-    """One catalog entry: a table, view, or API endpoint."""
+    """One catalog entry: a table, view, materialized view, or API endpoint."""
     name: str
     schema: Optional[str] = None
-    kind: str = "TABLE"                       # TABLE | VIEW | ENDPOINT
+    kind: str = "TABLE"                       # TABLE | VIEW | MATERIALIZED VIEW | STREAMING TABLE | DYNAMIC TABLE | ENDPOINT
     description: Optional[str] = None         # generated
     hint: Optional[str] = None                # human, always wins
     columns: List[Column] = field(default_factory=list)
