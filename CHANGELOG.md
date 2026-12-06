@@ -20,14 +20,20 @@
   shown as `TIMESTAMP WITH TIME ZONE` (and Oracle's local form as `WITH LOCAL TIME ZONE`). If you use the AI
   table descriptions, objects with such a column, or a Databricks or BigQuery materialized view, get one new
   description, because the description cache is keyed on the column types and the kind.
-- **Databricks streaming tables say what they are, and Databricks types are spelled the Databricks way.** A
+- **Streaming and dynamic tables say what they are, and Databricks and BigQuery types are spelled their way.** A
   streaming table was listed as a plain `TABLE`, with nothing to tell the model its rows arrive continuously; it is
   now `STREAMING TABLE <name>`, read from Unity Catalog's `information_schema.tables` in one query per schema (a
   login refused that view is reflected as before). Column types were printed with SQLAlchemy's generic names,
   `DATETIME` and `VARCHAR`, which are not Databricks types; they are now `TIMESTAMP` and `STRING`. Measured on a
   Databricks Free Edition workspace with a Delta table, a view, a materialized view, a streaming table and a
   managed Iceberg table in one schema: each is listed once, with its own kind, and the pipeline's internal backing
-  tables stay out. Databricks catalogs get new AI table descriptions once, for the same cache reason.
+  tables stay out. A Snowflake dynamic table (a query kept fresh to a target lag) is now `DYNAMIC TABLE`, from
+  `information_schema.tables.is_dynamic`; measured on a Standard-edition account through a SELECT-only role, with
+  a Snowflake-managed Iceberg table and an external table over a public S3 stage next to it, both already listed
+  as tables. BigQuery's materialized views are read from the dataset's `INFORMATION_SCHEMA.TABLES` (the dialect
+  reports none), and its columns show `STRING`, `INT64`, `FLOAT64` instead of `VARCHAR`, `INTEGER`, `FLOAT`;
+  measured on a dataset with a table, a view, a materialized view and an external table. Databricks and BigQuery
+  catalogs get new AI table descriptions once, for the same cache reason.
 
 ## 1.24.0
 

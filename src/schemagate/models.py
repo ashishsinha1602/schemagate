@@ -184,7 +184,7 @@ class ObjectDoc:
     """One catalog entry: a table, view, materialized view, or API endpoint."""
     name: str
     schema: Optional[str] = None
-    kind: str = "TABLE"                       # TABLE | VIEW | MATERIALIZED VIEW | STREAMING TABLE | ENDPOINT
+    kind: str = "TABLE"                       # TABLE | VIEW | MATERIALIZED VIEW | STREAMING TABLE | DYNAMIC TABLE | ENDPOINT
     description: Optional[str] = None         # generated
     hint: Optional[str] = None                # human, always wins
     columns: List[Column] = field(default_factory=list)

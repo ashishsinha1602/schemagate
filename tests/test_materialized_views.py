@@ -93,6 +93,84 @@ def test_object_kinds_relabels_and_never_raises(monkeypatch):
     assert dialects.object_kinds(_Eng(), "s") == {}
 
 
+class _Rows:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def fetchall(self):
+        return self._rows
+
+    def scalar(self):
+        return self._rows[0][0] if self._rows else None
+
+
+class _Conn:
+    """Records the SQL and returns canned rows: enough to drive a dialect hook without a warehouse."""
+
+    def __init__(self, rows, current=None):
+        self.rows, self.current, self.sql = rows, current, []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, stmt, params=None):
+        self.sql.append((str(stmt), params))
+        return _Rows(self.rows)
+
+    def exec_driver_sql(self, sql):
+        self.sql.append((sql, None))
+        return _Rows([(self.current,)])
+
+
+class _FakeEngine:
+    def __init__(self, name, conn, host=None, database=None):
+        import types
+        self.dialect = types.SimpleNamespace(name=name, normalize_name=lambda n: n.lower(),
+                                             denormalize_name=lambda n: n.upper())
+        self.url = types.SimpleNamespace(host=host, database=database)
+        self._conn = conn
+
+    def connect(self):
+        return self._conn
+
+
+def test_snowflake_dynamic_tables_are_labelled_by_their_reflected_name():
+    from schemagate import dialects
+    conn = _Conn([("ORDERS_PER_MINUTE",)])
+    out = dialects.object_kinds(_FakeEngine("snowflake", conn), "sgmv_test")
+    assert out == {"orders_per_minute": "DYNAMIC TABLE"}
+    sql, params = conn.sql[-1]
+    assert "is_dynamic = 'YES'" in sql and params == {"s": "SGMV_TEST"}
+
+
+def test_bigquery_materialized_views_are_labelled_bare_and_dataset_qualified():
+    from schemagate import dialects
+    conn = _Conn([("orders_per_minute", "MATERIALIZED VIEW")])
+    out = dialects.object_kinds(_FakeEngine("bigquery", conn, host="proj", database="sales"), None)
+    assert out == {"orders_per_minute": "MATERIALIZED VIEW", "sales.orders_per_minute": "MATERIALIZED VIEW"}
+    assert "`proj.sales`.INFORMATION_SCHEMA.TABLES" in conn.sql[-1][0]
+
+
+def test_bigquery_hook_refuses_a_dataset_name_it_would_have_to_quote():
+    from schemagate import dialects
+    conn = _Conn([])
+    assert dialects.object_kinds(_FakeEngine("bigquery", conn, host="proj"), "sales`; DROP") == {}
+    assert conn.sql == []
+
+
+def test_bigquery_types_are_spelled_the_bigquery_way():
+    pytest.importorskip("sqlalchemy_bigquery")
+    from sqlalchemy_bigquery import BigQueryDialect
+    from schemagate.dialects import NATIVE_TYPE_NAMES
+    assert "bigquery" in NATIVE_TYPE_NAMES
+    d = BigQueryDialect()
+    assert str(sat.String()) == "VARCHAR", "the generic name this exists to avoid"
+    assert _type_text(sat.String(), d) == "STRING"
+    assert _type_text(sat.Float(), d) == "FLOAT64"
+
 # --------------------------------------------------------------------------- live
 
 PG_URL = os.environ.get("SCHEMAGATE_PG_URL") or os.environ.get("SGBENCH_PG_URL")

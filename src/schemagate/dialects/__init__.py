@@ -24,8 +24,9 @@ MAINTAINED_OBJECTS: Dict[str, Callable] = {}
 #: name. The Databricks dialect reflects TIMESTAMP and STRING into classes whose plain ``str()`` is
 #: ``DATETIME`` and ``VARCHAR`` -- neither is a Databricks type, so a model shown them could write a
 #: cast the warehouse rejects. Compiled against the dialect they come out as ``TIMESTAMP`` and ``STRING``.
+#: BigQuery likewise: ``VARCHAR`` becomes ``STRING`` (and ``INT64``, ``FLOAT64``, ``BOOL``, ``BYTES``).
 #: Opt-in per dialect because compiling changes the text for every column, and so the description cache.
-NATIVE_TYPE_NAMES: Set[str] = {"databricks"}
+NATIVE_TYPE_NAMES: Set[str] = {"databricks", "bigquery"}
 #: dialect name -> callable(engine, schema) -> {object name: kind} for objects the table and view lists
 #: cannot tell apart, such as a Databricks streaming table (listed as a plain table). Only relabels:
 #: an object the lists did not return is never added here.
@@ -203,3 +204,5 @@ from . import postgresql as _postgresql  # noqa: E402,F401  (same)
 from . import mssql as _mssql  # noqa: E402,F401  (same)
 from . import duckdb as _duckdb  # noqa: E402,F401  (same)
 from . import databricks as _databricks  # noqa: E402,F401  (same)
+from . import bigquery as _bigquery  # noqa: E402,F401  (same)
+from . import snowflake as _snowflake  # noqa: E402,F401  (same)
