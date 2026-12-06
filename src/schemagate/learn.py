@@ -12,9 +12,11 @@ What is remembered is a pair: the question as asked, and the SELECT that
 answered it, plus the tables that SELECT read. What is done with it, given
 a new question, is two things:
 
-**Pin the tables.** The tables the most similar remembered questions used
-are handed to `Catalog.select(pin=...)`. Pinning never bypasses identity:
-`select` admits a pin only if the object is in this caller's `allowed_set`,
+**Pin the tables.** The tables the most similar remembered question used
+are handed to `Catalog.select(remembered=...)`, which adds them on top of
+what the ranking picked (never in place of a pick; see `tables_for`).
+Pinning never bypasses identity:
+`select` admits one only if the object is in this caller's `allowed_set`,
 so a remembered table the caller may not see is silently not pinned. That
 is the same code path a hand-written pin takes; nothing here is a second
 door.
@@ -72,6 +74,8 @@ ENV_PATH = "SCHEMAGATE_MEMORY"
 RING = 2000
 #: How many remembered questions to consult for one new question.
 DEFAULT_K = 3
+#: How many remembered questions lend their tables to a new selection (`Memory.tables_for`).
+PIN_K = 1
 #: Below this cosine similarity a remembered question is not "similar"; it
 #: is just the nearest of many unrelated ones, and pinning its tables would
 #: spend a slot on noise. Measured on the hashed embedder: unrelated
@@ -206,6 +210,11 @@ class Memory:
                         "tables": tabs, "source": source}
         key = self._key(question)
         with self._lock:
+            # The same question with the same query is already known: `answer` remembers what it ran, and
+            # the query it ran also passes through `run_query`. Stored once, counted once.
+            for e in self._entries:
+                if self._key(e["question"]) == key and e["sql"] == entry["sql"] and e["tables"] == tabs:
+                    return e
             # the same question asked again replaces its earlier answer
             self._entries = collections.deque(
                 (e for e in self._entries if self._key(e["question"]) != key),
@@ -304,6 +313,17 @@ class Memory:
                 if t not in out:
                     out.append(t)
         return out
+
+    def tables_for(self, question: str) -> List[str]:
+        """Tables to add to a selection: what the single most similar remembered query read. Hand to
+        ``Catalog.select(remembered=...)``, which enforces visibility and adds them on top of ``top_k``.
+
+        One query, not `k`, to keep the answer small. Measured on BIRD dev pooled (75 tables, top_k 5,
+        `benchmarks/learning_curve.py`): every needed table for 88.5% of questions with no memory (7.4 tables
+        per answer), 92.0% with 77 remembered queries and 94.0% with 770 (7.7 to 7.9 tables). Without memory
+        it takes top_k 8, 12.1 tables per answer, to reach 93.6%.
+        """
+        return self.pins_for(question, PIN_K)
 
     def examples_for(self, question: str, *, visible: Iterable[str],
                      k: Optional[int] = None) -> List[Tuple[str, str]]:

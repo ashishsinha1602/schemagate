@@ -1071,6 +1071,60 @@ def _audited(tool: str, sig, args, kwargs, result: Dict[str, Any]) -> Dict[str, 
     return result
 
 
+#: Learning from the path most clients take: `select_schema`, then SQL the client's own model wrote, then
+#: `run_query`. `answer` remembers its own question and query; here the two halves arrive as separate calls,
+#: so the last few questions each caller asked are kept (in memory, a few minutes) and a query that then runs
+#: is remembered as the answer to the question whose selection it was written from.
+ASKED_KEEP = 8
+ASKED_WINDOW = 900.0
+ASKED_CALLERS = 2000
+_ASKED: Dict[Optional[str], List[Tuple[float, str, frozenset]]] = {}
+_ASKED_LOCK = threading.Lock()
+
+
+def _learning_from_runs() -> bool:
+    return (os.environ.get("SCHEMAGATE_LEARN_FROM_RUNS") or "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def _note_question(who: Optional[Principal], question: str, objects: List[str]) -> None:
+    """Keep this caller's question and the tables it was given, for `_learn_from_run`."""
+    if not objects or not _learning_from_runs():
+        return
+    key = who.subject if who else None
+    names = frozenset(str(o).split(".")[-1].lower() for o in objects)
+    with _ASKED_LOCK:
+        if key not in _ASKED and len(_ASKED) >= ASKED_CALLERS:
+            _ASKED.pop(next(iter(_ASKED)))               # oldest caller first; dicts keep insertion order
+        asked = _ASKED.setdefault(key, [])
+        asked.append((time.monotonic(), question, names))
+        del asked[:-ASKED_KEEP]
+
+
+def _learn_from_run(who: Optional[Principal], sql: str, tables: List[str], row_count: int) -> None:
+    """Remember ``sql`` as the answer to the question it was written for, if that can be told.
+
+    It can be told when this same caller asked a question in the last few minutes and every table the query
+    reads was in that question's selection: the query was written from that DDL. A query over tables no recent
+    question was given (the client is exploring on its own) is not remembered, and neither is one that
+    returned nothing, because an empty result is as often a wrong filter as a true "none". The newest matching
+    question wins, and a later query for the same question replaces the earlier one, so the query the client
+    settled on is the one kept. Rows are never stored, and what is stored can only pin tables a later caller
+    may already see (`Catalog.select` checks every pin).
+    """
+    if row_count <= 0 or not _learning_from_runs():
+        return
+    used = {str(t).split(".")[-1].strip('`"[]').lower() for t in tables if t}
+    if not used:
+        return
+    now = time.monotonic()
+    with _ASKED_LOCK:
+        asked = list(_ASKED.get(who.subject if who else None, ()))
+    for ts, question, names in reversed(asked):
+        if now - ts <= ASKED_WINDOW and used <= names:
+            _memory().remember(question, sql, tables=sorted(used), source="run_query")
+            return
+
+
 def _audit():
     global _AUDIT
     if _AUDIT is None:
@@ -1161,11 +1215,12 @@ def select_schema(question: Question, principal: PrincipalArg = None,
     reranker = _server_provider() if _STATE.get("rerank") else None
     sel = cat.select(question, top_k=top_k, principal=who,
                      expand_fks=bool(expand_foreign_keys),
-                     pin=_memory().pins_for(question),
+                     remembered=_memory().tables_for(question),
                      reranker=reranker, rerank_candidates=RERANK_CANDIDATES)
     visible = sum(1 for d in cat.objects() if cat._visible(d, who))
     withheld_cols = sum(len(h.doc.columns) - len(h.doc.visible_columns(who))
                         for h in sel.hits)
+    _note_question(who, question, sel.table_names)
     return {
         "question": question,
         "selected": len(sel),
@@ -1283,6 +1338,11 @@ def run_query(sql: SqlArg, principal: PrincipalArg = None,
                 "sql": sql}
     truncated = len(rows) > max_rows
     rows = rows[:max_rows]
+    tables = _referenced_tables(sql)
+    try:
+        _learn_from_run(who, sql, tables, len(rows))
+    except Exception:                                    # noqa: BLE001 - learning never fails a query
+        log.exception("learning from this query failed")
     return {
         "sql": sql,
         "columns": cols,
@@ -1290,7 +1350,7 @@ def run_query(sql: SqlArg, principal: PrincipalArg = None,
         "row_count": len(rows),
         "truncated": truncated,
         "principal": who.subject if who else None,
-        "_tables": _referenced_tables(sql),
+        "_tables": tables,
     }
 
 

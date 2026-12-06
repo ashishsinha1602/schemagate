@@ -88,14 +88,29 @@ def test_the_example_is_never_shown_to_a_caller_who_cannot_see_its_table(served)
 
 
 def test_a_remembered_table_is_pinned_only_for_a_caller_who_may_see_it(served):
+    """A remembered table is added on top of the ranking's picks, so when the ranking already chose it there
+    is nothing to add: what has to hold is that the caller with the role gets it and the one without never
+    does, by any route."""
     ask("okta:hr", ["payroll"])
     with_role = mcp_server.select_schema("what do we pay people", top_k=3,
                                          principal="okta:hr", roles=["payroll"])
-    assert any(e["reason"] == "pinned" and e["object"].endswith("hr_compensation")
-               for e in with_role["explain"])
-    without = mcp_server.select_schema("what do we pay people", top_k=3, principal="okta:x")
-    assert not any(o.endswith("hr_compensation") for o in without["objects"])
+    assert any(o.endswith("hr_compensation") for o in with_role["objects"])
+    without = mcp_server.select_schema("what do we pay people", top_k=3,
+                                       principal="okta:ana", roles=["sales"])
     assert not any(e["reason"] == "pinned" for e in without["explain"])
+    assert not any(o.endswith("hr_compensation") for o in without["objects"])
+    assert "hr_compensation" not in without["ddl"]
+
+
+def test_a_remembered_table_the_ranking_missed_is_added_on_top(served):
+    """`top_k=1` leaves room for one ranked pick; the remembered table still arrives, marked as pinned, and
+    the ranked pick is still there."""
+    q = "what do we pay people"
+    plain = mcp_server.select_schema(q, top_k=1, principal="okta:hr", roles=["payroll"], expand_foreign_keys=False)
+    served.remember(q, "SELECT name FROM core_country", source="test")
+    learned = mcp_server.select_schema(q, top_k=1, principal="okta:hr", roles=["payroll"], expand_foreign_keys=False)
+    assert set(plain["objects"]) <= set(learned["objects"])
+    assert any(e["reason"] == "pinned" and e["object"].endswith("core_country") for e in learned["explain"])
 
 
 def test_an_unrelated_question_is_neither_pinned_nor_shown(served):

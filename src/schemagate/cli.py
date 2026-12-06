@@ -274,7 +274,7 @@ def cmd_select(args) -> int:
                      expand_fks=not args.no_fk, reranker=_reranker(args),
                      # tables that answered similar questions before; select()
                      # applies this caller's visibility to them like any pin
-                     pin=_memory(args, cat).pins_for(args.question))
+                     remembered=_memory(args, cat).tables_for(args.question))
     _print_selection(sel, args.prompt, args.explain)
     if args.answer:
         _answer(cat, sel, args.question, args, args.url)

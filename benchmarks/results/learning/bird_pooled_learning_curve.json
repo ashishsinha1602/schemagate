@@ -1,0 +1,81 @@
+{
+ "benchmark": "BIRD dev, pooled 75 tables",
+ "embedder": "HashingEmbedder",
+ "history_questions": 770,
+ "test_questions": 764,
+ "top_k": 5,
+ "plain": {
+  "top_k=5": {
+   "all_needed_tables_pct": 88.5,
+   "avg_tables_returned": 7.43,
+   "questions_with_a_remembered_match_pct": 0.0
+  },
+  "top_k=6": {
+   "all_needed_tables_pct": 90.4,
+   "avg_tables_returned": 8.98,
+   "questions_with_a_remembered_match_pct": 0.0
+  },
+  "top_k=7": {
+   "all_needed_tables_pct": 92.1,
+   "avg_tables_returned": 10.59,
+   "questions_with_a_remembered_match_pct": 0.0
+  },
+  "top_k=8": {
+   "all_needed_tables_pct": 93.6,
+   "avg_tables_returned": 12.12,
+   "questions_with_a_remembered_match_pct": 0.0
+  }
+ },
+ "learned": [
+  {
+   "remembered_queries": 77,
+   "all_needed_tables_pct": 92.0,
+   "avg_tables_returned": 7.88,
+   "questions_with_a_remembered_match_pct": 74.5
+  },
+  {
+   "remembered_queries": 193,
+   "all_needed_tables_pct": 92.4,
+   "avg_tables_returned": 7.78,
+   "questions_with_a_remembered_match_pct": 89.3
+  },
+  {
+   "remembered_queries": 385,
+   "all_needed_tables_pct": 94.1,
+   "avg_tables_returned": 7.76,
+   "questions_with_a_remembered_match_pct": 95.3
+  },
+  {
+   "remembered_queries": 770,
+   "all_needed_tables_pct": 94.0,
+   "avg_tables_returned": 7.74,
+   "questions_with_a_remembered_match_pct": 98.0
+  }
+ ],
+ "old_behaviour_remembered_tables_take_a_slot": [
+  {
+   "remembered_queries": 77,
+   "all_needed_tables_pct": 83.4,
+   "avg_tables_returned": 7.4,
+   "questions_with_a_remembered_match_pct": 74.5
+  },
+  {
+   "remembered_queries": 193,
+   "all_needed_tables_pct": 85.6,
+   "avg_tables_returned": 7.27,
+   "questions_with_a_remembered_match_pct": 89.3
+  },
+  {
+   "remembered_queries": 385,
+   "all_needed_tables_pct": 88.5,
+   "avg_tables_returned": 7.13,
+   "questions_with_a_remembered_match_pct": 95.3
+  },
+  {
+   "remembered_queries": 770,
+   "all_needed_tables_pct": 89.7,
+   "avg_tables_returned": 7.03,
+   "questions_with_a_remembered_match_pct": 98.0
+  }
+ ]
+}
