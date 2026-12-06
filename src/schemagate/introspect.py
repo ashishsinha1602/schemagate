@@ -10,7 +10,7 @@ import re
 
 from typing import Iterable, List, Optional, Sequence
 
-from .models import Column, ForeignKey, ObjectDoc
+from .models import VIEW_KINDS, Column, ForeignKey, ObjectDoc
 
 _SYSTEM_SCHEMAS = {
     "information_schema", "pg_catalog", "pg_toast", "sys", "mysql",
@@ -368,6 +368,61 @@ def _multi_reflect(insp, schema, names, include_views):
     return out
 
 
+def _type_text(sa_type, dialect=None) -> str:
+    """The column type as the model is shown it.
+
+    ``str()`` of SQLAlchemy's ``TIMESTAMP(timezone=True)`` is plain ``TIMESTAMP``, so a PostgreSQL
+    ``timestamptz`` (the usual type of an event time in a live table) reached the model looking like
+    a time with no zone. A question such as "orders in the last 5 minutes" depends on which it is.
+
+    ``dialect`` is passed only for the engines in ``dialects.NATIVE_TYPE_NAMES``: there the type is
+    compiled the way that database spells it (Databricks ``TIMESTAMP``, not ``DATETIME``).
+    """
+    if dialect is not None:
+        try:
+            return sa_type.compile(dialect=dialect)
+        except Exception:                                # noqa: BLE001 -- NullType and friends: fall back
+            pass
+    text = str(sa_type)
+    if "ZONE" in text.upper():
+        return text
+    if getattr(sa_type, "local_timezone", False):        # Oracle TIMESTAMP WITH LOCAL TIME ZONE
+        return text + " WITH LOCAL TIME ZONE"
+    if getattr(sa_type, "timezone", False):              # PostgreSQL timestamptz/timetz, Oracle TIMESTAMP WITH TIME ZONE
+        return text + " WITH TIME ZONE"
+    return text
+
+
+def _with_materialized_views(insp, schema, names):
+    """``names`` plus the schema's materialized views, each marked as one.
+
+    A materialized view is often where the answer already is -- orders per minute, revenue per day,
+    and on a streaming database (RisingWave, Materialize) the only queryable form of a stream. Yet
+    the table and view lists leave it out: SQLAlchemy's PostgreSQL dialect lists relkind 'm' in
+    neither, and its Oracle dialect removes materialized views from the table list on purpose. A
+    question about orders per minute was answered from the raw orders table while
+    ``orders_per_minute`` sat unused.
+
+    Dialects that already list them (Databricks and BigQuery, among the views) have the existing
+    entry relabelled rather than added twice. A dialect without the call, or a catalog query the
+    login may not run, leaves the list exactly as it was: this only ever adds.
+    """
+    fn = getattr(insp, "get_materialized_view_names", None)
+    if fn is None:
+        return names
+    try:
+        mv = list(fn(schema=schema))
+    except Exception:                                    # noqa: BLE001 -- NotImplementedError, or a refused catalog
+        return names
+    if not mv:
+        return names
+    wanted = set(mv)
+    out = [(n, "MATERIALIZED VIEW" if n in wanted else k) for n, k in names]
+    listed = {n for n, _ in names}
+    out += [(n, "MATERIALIZED VIEW") for n in mv if n not in listed]
+    return out
+
+
 def reflect(engine_or_url, include=None, exclude=None,
             schemas: Optional[List[Optional[str]]] = None,
             include_views: bool = True,
@@ -456,12 +511,19 @@ def reflect(engine_or_url, include=None, exclude=None,
     # the reflection path for those engines exactly as it was.
     default_schema = insp.default_schema_name if maintained_objects else None
     spell = _sql_spelling(engine)
+    from .dialects import NATIVE_TYPE_NAMES
+    native = engine.dialect if engine.dialect.name in NATIVE_TYPE_NAMES else None
     docs: List[ObjectDoc] = []
     seen = set()
     for schema in schemas:
         names = [(n, "TABLE") for n in insp.get_table_names(schema=schema)]
         if include_views:
             names += [(n, "VIEW") for n in insp.get_view_names(schema=schema)]
+            names = _with_materialized_views(insp, schema, names)
+        from .dialects import object_kinds
+        relabel = object_kinds(engine, schema)
+        if relabel:
+            names = [(n, relabel.get(n, k)) for n, k in names]
 
         # One query per kind of metadata for the whole schema, rather than four
         # per table. Against a local database the difference is invisible;
@@ -532,7 +594,7 @@ def reflect(engine_or_url, include=None, exclude=None,
                     comment = None
 
             definition = None
-            if kind == "VIEW":
+            if kind in VIEW_KINDS:
                 if view_defs is None:
                     # all of this schema's view definitions in one query, where the standard view has them
                     from .dialects import ansi_view_definitions
@@ -556,7 +618,7 @@ def reflect(engine_or_url, include=None, exclude=None,
                 kind=kind,
                 description=comment,
                 definition=definition,
-                columns=[Column(name=c["name"], type=str(c["type"]),
+                columns=[Column(name=c["name"], type=_type_text(c["type"], native),
                                 nullable=bool(c.get("nullable", True)),
                                 comment=c.get("comment"), pk=c["name"] in pk,
                                 values=(values or {}).get(c["name"]),
