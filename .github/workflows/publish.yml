@@ -278,6 +278,128 @@ jobs:
         run: |
           echo "pushed ghcr.io/${{ steps.owner.outputs.name }}/schemagate:${{ needs.release.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
 
+  # AWS: the same image, copied (not rebuilt, so the digest is the GHCR one)
+  # to the ECR Public Gallery and to the AWS Marketplace registry, then added
+  # as a new version of the Marketplace container listing. Both were set up
+  # by hand at 1.25.0 and drift the moment a release skips them.
+  #
+  # OIDC, not stored keys: the role trusts only v* tag runs of this
+  # repository and may push these two images and add Marketplace versions,
+  # nothing else (no deletes, no visibility changes). Repository variables:
+  #   AWS_RELEASE_ROLE_ARN        the role to assume
+  #   AWS_ECR_PUBLIC_REPO         e.g. public.ecr.aws/<alias>/schemagate
+  #   AWS_MARKETPLACE_REPO        709825985650.dkr.ecr.us-east-1.amazonaws.com/<seller>/schemagate
+  #   AWS_MARKETPLACE_PRODUCT_ID  prod-...
+  # Without the role variable it says so and passes, like the Registry mirror:
+  # a release must not fail because a mirror is not configured.
+  aws:
+    needs: [release, docker]
+    if: github.event_name != 'workflow_dispatch' && needs.release.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      ROLE: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+      PUBLIC_REPO: ${{ vars.AWS_ECR_PUBLIC_REPO }}
+      MP_REPO: ${{ vars.AWS_MARKETPLACE_REPO }}
+      MP_PRODUCT: ${{ vars.AWS_MARKETPLACE_PRODUCT_ID }}
+      AWS_REGION: us-east-1
+    steps:
+      - name: is AWS publishing configured
+        id: cfg
+        run: |
+          if [ -z "$ROLE" ]; then
+            echo "AWS_RELEASE_ROLE_ARN is not set; ECR Public and AWS Marketplace were not updated." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::AWS_RELEASE_ROLE_ARN not set -- ECR Public and AWS Marketplace left at their previous version"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            for v in PUBLIC_REPO MP_REPO MP_PRODUCT; do
+              [ -n "${!v}" ] || { echo "::error::AWS_RELEASE_ROLE_ARN is set but the variable for $v is not"; exit 1; }
+            done
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cfg.outputs.on == 'true'
+
+      - name: AWS credentials from this repository's OIDC identity
+        if: steps.cfg.outputs.on == 'true'
+        # The AWS CLI on the runner does the exchange itself; no third-party
+        # action holds the token. Credentials are masked and last one hour.
+        run: |
+          set -euo pipefail
+          jwt="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)"
+          creds="$(aws sts assume-role-with-web-identity --role-arn "$ROLE" \
+                   --role-session-name "schemagate-release-${TAG}" --web-identity-token "$jwt" \
+                   --duration-seconds 3600 --query Credentials --output json)"
+          for k in AccessKeyId SecretAccessKey SessionToken; do
+            echo "::add-mask::$(jq -r ".$k" <<<"$creds")"
+          done
+          {
+            echo "AWS_ACCESS_KEY_ID=$(jq -r .AccessKeyId <<<"$creds")"
+            echo "AWS_SECRET_ACCESS_KEY=$(jq -r .SecretAccessKey <<<"$creds")"
+            echo "AWS_SESSION_TOKEN=$(jq -r .SessionToken <<<"$creds")"
+          } >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.cfg.outputs.on == 'true'
+
+      - name: copy the release image to ECR Public and the Marketplace registry
+        if: steps.cfg.outputs.on == 'true'
+        run: |
+          set -euo pipefail
+          src="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/schemagate:${TAG}"
+          v="${TAG#v}"
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+          aws ecr get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin "${MP_REPO%%/*}"
+          docker buildx imagetools create -t "$PUBLIC_REPO:$TAG" -t "$PUBLIC_REPO:$v" -t "$PUBLIC_REPO:latest" "$src"
+          docker buildx imagetools create -t "$MP_REPO:$v" "$src"
+          # A copy, not a rebuild: all three must be the same image index.
+          want="$(docker buildx imagetools inspect --raw "$src" | sha256sum)"
+          for dst in "$PUBLIC_REPO:$v" "$MP_REPO:$v"; do
+            have="$(docker buildx imagetools inspect --raw "$dst" | sha256sum)"
+            [ "$have" = "$want" ] || { echo "::error::$dst is not the image $src points at"; exit 1; }
+          done
+          echo "copied $src to $PUBLIC_REPO:{$TAG,$v,latest} and $MP_REPO:$v" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: add the version to the AWS Marketplace listing
+        if: steps.cfg.outputs.on == 'true'
+        run: |
+          set -euo pipefail
+          v="${TAG#v}"
+          listed="$(aws marketplace-catalog describe-entity --catalog AWSMarketplace --entity-id "$MP_PRODUCT" \
+                    --query 'DetailsDocument.Versions[].VersionTitle' --output text)"
+          if tr '\t' '\n' <<<"$listed" | grep -qx "$v"; then
+            echo "AWS Marketplace already lists $v; nothing to add." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 scripts/aws_marketplace_version.py "$MP_PRODUCT" "$TAG" "$MP_REPO" > changeset.json
+          id="$(aws marketplace-catalog start-change-set --catalog AWSMarketplace \
+                --change-set file://changeset.json --change-set-name "schemagate $TAG" \
+                --query ChangeSetId --output text)"
+          # AWS scans the image before the version appears (about 30-60 min);
+          # waiting for that here would hold a runner for nothing. Two minutes
+          # catches a change set refused outright, which is the failure that
+          # would otherwise go unnoticed.
+          for i in $(seq 1 12); do
+            status="$(aws marketplace-catalog describe-change-set --catalog AWSMarketplace \
+                      --change-set-id "$id" --query Status --output text)"
+            case "$status" in
+              FAILED|CANCELLED)
+                aws marketplace-catalog describe-change-set --catalog AWSMarketplace --change-set-id "$id" \
+                  --query '{why:FailureDescription,errors:ChangeSet[].ErrorDetailList}'
+                echo "::error::AWS Marketplace refused $v (change set $id)"; exit 1 ;;
+              SUCCEEDED) break ;;
+            esac
+            sleep 10
+          done
+          echo "AWS Marketplace: version $v submitted (change set $id, status $status); it goes live after AWS's image scan." >> "$GITHUB_STEP_SUMMARY"
+
   # The MCP Registry (registry.modelcontextprotocol.io). server.json was a
   # manifest with nothing publishing it, and it had drifted five schema
   # versions behind -- a publish would have failed validation and nothing
