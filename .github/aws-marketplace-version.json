@@ -1,0 +1,26 @@
+{
+  "_comment": "The AWS Marketplace delivery option every release adds (publish.yml, job aws). scripts/aws_marketplace_version.py fills in {version}, {tag} and {image}. Edit the listing text here, not in the console, or the next release puts the old text back.",
+  "DeliveryOptionTitle": "schemagate container (web app + MCP server)",
+  "Description": "One container image with the schemagate web app (port 8770) and the schemagate MCP server, with drivers for PostgreSQL, Oracle, MySQL, SQL Server and SQLite preinstalled. Runs on Amazon ECS, Amazon EKS or any Kubernetes or Docker host. Images for linux/amd64 and linux/arm64.",
+  "CompatibleServices": ["ECS", "EKS", "ECS-Anywhere", "EKS-Anywhere"],
+  "ReleaseNotes": "schemagate {version}\n\nRelease notes: https://github.com/ashishsinha1602/schemagate/releases/tag/{tag}\n",
+  "UsageInstructions": [
+    "1. Sign in to the AWS Marketplace registry:",
+    "aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 709825985650.dkr.ecr.us-east-1.amazonaws.com",
+    "",
+    "2. Web app (port 8770). Without SCHEMAGATE_DATABASE_URL it opens on a 42-object sample schema:",
+    "docker run -p 8770:8770 -e SCHEMAGATE_DATABASE_URL=postgresql://user:pass@host:5432/db {image}",
+    "Then open http://localhost:8770 (on ECS/EKS, expose container port 8770).",
+    "",
+    "3. MCP server over stdio (Claude, VS Code / GitHub Copilot, Cursor):",
+    "docker run -i --rm -e SCHEMAGATE_DATABASE_URL=postgresql://user:pass@host:5432/db -e SCHEMAGATE_MCP_TRANSPORT=stdio {image} mcp",
+    "",
+    "Useful settings:",
+    "- SCHEMAGATE_RESTRICT_FROM_GRANTS=1 takes table visibility from the database's own GRANTs.",
+    "- To have schemagate write the SQL itself, set SCHEMAGATE_MCP_PROVIDER (anthropic, openai, gemini or oci) and the provider's usual API key.",
+    "",
+    "Store database passwords and API keys in AWS Secrets Manager and pass them as container secrets on ECS or EKS.",
+    "",
+    "Documentation: https://github.com/ashishsinha1602/schemagate"
+  ]
+}
