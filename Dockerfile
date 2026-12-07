@@ -10,7 +10,7 @@
 # Two stages so the runtime image does not carry pip's build machinery or the
 # wheels it downloaded.
 # python:3.12-slim, pinned by digest so the base cannot change under a rebuild
-FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS build
+FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS build
 
 WORKDIR /w
 COPY pyproject.toml README.md ./
@@ -30,7 +30,7 @@ RUN export PIP_PREFIX=/install \
  && pip install --no-cache-dir --no-deps /wheels/*.whl
 
 
-FROM python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
+FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
 # curl for HEALTHCHECK; libaio1 is what oracledb thick mode looks for if
 # anyone switches to it. Thin mode, the default, needs neither.
