@@ -35,11 +35,11 @@ The 6 tasks scored as not correct:
 
 ## How it works
 
-`code/effi_cc.py` runs one `claude -p` agent per task (Claude Opus 5.5, Claude Code, effort high). The prompt
+The runner starts one `claude -p` agent per task (Claude Opus 5.5, Claude Code, effort high). The prompt
 holds the original query and its `EXPLAIN ANALYZE` from the benchmark file. The benchmark's reference rewrite
 (`optimized_sql`) and its timings are never shown to the agent.
 
-The agent has one tool, `code/effi_sql.py`:
+The agent has one tool, with three commands:
 
 - `run`: run SQL (schema, indexes, statistics, value distributions)
 - `explain`: `EXPLAIN (ANALYZE, BUFFERS)`
@@ -49,7 +49,7 @@ The agent has one tool, `code/effi_sql.py`:
 Everything runs inside a transaction that is rolled back, so the agent cannot add indexes or change data. Only
 the query text changes. If no rewrite is both identical and faster, the agent returns the original.
 
-Two passes. After pass 1, `code/self_check.py` re-timed every answer against the **original** query with the
+Two passes. After pass 1, we re-timed every answer against the **original** query with the
 same tool. Tasks under 2x got a second agent, which saw its earlier rewrite and that measured speedup. A
 pass-2 rewrite replaced pass 1 only if it was identical and more than 10% faster by our own measurement. Task
 selection never used the evaluator's output or the reference rewrite.
@@ -71,4 +71,4 @@ Two answers began with `(` (a parenthesised `UNION ALL`). The evaluator finds th
 - `predictions.jsonl`: `id`, `db`, `difficulty` and `prediction` (a ```sql block) for all 300 tasks. Join
   with the benchmark file on `id` to get the evaluator's input; BIRD received the full records.
 - `eval.jsonl`: the evaluator's per-task output (`is_match`, `speedup`, timings)
-- `code/`: the agent runner, the SQL tool, the self-check and the metrics script
+- The agent runner is not included in this folder.

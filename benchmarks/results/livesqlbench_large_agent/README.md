@@ -20,7 +20,7 @@ For each task:
 2. **A Claude Code agent writes the SQL.** Claude Code (`claude -p`, model `opus` = Claude Opus 5.5, effort `high`, at most 14 turns) gets the selected schema, the knowledge entries and the task. Its only tool is a SQL runner on the task's database: it can inspect values and test its query. Every call is rolled back, so it can also test DDL/DML without changing anything.
 3. The agent's final ```postgresql block is the prediction.
 
-The system prompt is `SYSTEM` in `code/lsb_cc.py`. The task prompt is built by `task_prompt` in `code/lsb_agent.py`, and table selection is in `code/lsb_select.py`. No gold SQL or test cases are shown to the agent. Those fields are only used by the evaluator.
+No gold SQL or test cases are shown to the agent. Those fields are only used by the evaluator.
 
 ## Cost
 
@@ -30,17 +30,16 @@ The run used a Claude Max subscription. At Anthropic list prices, Claude Code re
 
 - `predictions.jsonl`: `instance_id`, `selected_database`, `pred_sqls` for all 480 tasks. No gold fields.
 - `report.txt`: the official evaluator output.
-- `code/`: the runner (`lsb_cc.py`), prompt builder (`lsb_agent.py`), table and knowledge selection (`lsb_select.py`) and the agent's SQL tool (`lsb_sql.py`). The database credentials in `lsb_sql.py` are LiveSQLBench's published defaults for its local Docker image.
+- The agent runner is not included in this folder.
 
 ## What this run did not record
 
-Only the final SQL of each task was kept, not the agent's SQL calls on the way there. So this run cannot say how often the first query errored, how many executions a task took, or whether the final answer was tested before it was given. Since 2026-12-01 the runner records that: `lsb_cc.py` points `LSB_CALL_LOG` at `<out>/calls`, `lsb_sql.py` appends every call there (the SQL, error or row count, seconds), and `code/lsb_calls_summary.py <out> --report <report.txt>` prints the per-task numbers, split by passed and failed. The numbers will come with the next run; none exist for the 40.21% run.
+Only the final SQL of each task was kept, not the agent's SQL calls on the way there. So this run cannot say how often the first query errored, how many executions a task took, or whether the final answer was tested before it was given. The runner has recorded this since 2026-12-01; no such numbers exist for the 40.21% run.
 
-## Reproduce
+## Check the score
 
-Set up LiveSQLBench-Large-v1 locally (the `livesqlbench_postgresql_large_v1` Docker database and the task file with External Knowledge from the BIRD team), then:
+Set up LiveSQLBench-Large-v1 locally (the `livesqlbench_postgresql_large_v1` Docker database and the task file with External Knowledge from the BIRD team), then score the predictions in this folder:
 
 ```
-python code/lsb_cc.py --out <dir>          # resumable; one Claude Code session per task
-python evaluation.py --jsonl_file <dir>/predictions.jsonl --db_host livesqlbench_postgresql_large_v1 --db_port 5432 --output_dir <dir>/eval
+python evaluation.py --jsonl_file predictions.jsonl --db_host livesqlbench_postgresql_large_v1 --db_port 5432 --output_dir <dir>/eval
 ```
