@@ -14,11 +14,9 @@
 
 ## How it works
 
-For each task:
-
-1. **schemagate picks the context.** From the task's database (about 1,000 columns each), it selects the 24 most relevant tables and the 10 most relevant External Knowledge entries for the question, instead of sending the whole schema.
-2. **A Claude Code agent writes the SQL.** Claude Code (`claude -p`, model `opus` = Claude Opus 5.5, effort `high`, at most 14 turns) gets the selected schema, the knowledge entries and the task. Its only tool is a SQL runner on the task's database: it can inspect values and test its query. Every call is rolled back, so it can also test DDL/DML without changing anything.
-3. The agent's final ```postgresql block is the prediction.
+schemagate picks the tables and External Knowledge entries for each question, instead of sending the whole
+schema (about 1,000 columns per database). A Claude Code agent with Claude Opus 5.5 then writes the SQL and can
+test it on the task's database. Every call is rolled back.
 
 No gold SQL or test cases are shown to the agent. Those fields are only used by the evaluator.
 

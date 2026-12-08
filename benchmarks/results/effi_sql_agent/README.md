@@ -35,24 +35,13 @@ The 6 tasks scored as not correct:
 
 ## How it works
 
-The runner starts one `claude -p` agent per task (Claude Opus 5.5, Claude Code, effort high). The prompt
-holds the original query and its `EXPLAIN ANALYZE` from the benchmark file. The benchmark's reference rewrite
-(`optimized_sql`) and its timings are never shown to the agent.
-
-The agent has one tool, with three commands:
-
-- `run`: run SQL (schema, indexes, statistics, value distributions)
-- `explain`: `EXPLAIN (ANALYZE, BUFFERS)`
-- `compare`: checks that a rewrite returns exactly the original's rows (row count plus an order-insensitive
-  hash computed inside PostgreSQL) and times it with PostgreSQL's own `Execution Time`, as the evaluator does
+A Claude Code agent with Claude Opus 5.5 rewrites each query, and can run SQL on the task's database to test
+its rewrite. Some tasks got a second attempt, chosen by our own timings against the **original** query. The
+benchmark's reference rewrite (`optimized_sql`), its timings and the evaluator's output were never shown to the
+agent or used to choose tasks or answers.
 
 Everything runs inside a transaction that is rolled back, so the agent cannot add indexes or change data. Only
-the query text changes. If no rewrite is both identical and faster, the agent returns the original.
-
-Two passes. After pass 1, we re-timed every answer against the **original** query with the
-same tool. Tasks under 2x got a second agent, which saw its earlier rewrite and that measured speedup. A
-pass-2 rewrite replaced pass 1 only if it was identical and more than 10% faster by our own measurement. Task
-selection never used the evaluator's output or the reference rewrite.
+the query text changes.
 
 Two answers began with `(` (a parenthesised `UNION ALL`). The evaluator finds the SQL starting at the first
 `WITH`/`SELECT`, which drops that parenthesis, so both were wrapped as `SELECT * FROM (...) q`. Same rows.

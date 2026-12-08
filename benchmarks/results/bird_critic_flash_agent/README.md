@@ -20,13 +20,8 @@ baseline prompt. It sits in this repo as part of the same benchmark work.
 
 ## How it works
 
-One `claude -p` call per task (`--model opus --effort high`, at most 20 tool calls). The agent sees what
-BIRD's baseline prompt contains: the schema with sample rows, the user's issue and the broken SQL. It has
-one tool, which runs SQL on the task's own copy of the database (cloned from BIRD's
-template, with the task's `preprocess_sql` applied) inside a transaction that is always rolled back. The
-agent ends with its corrected SQL in ```` ```sql ```` blocks, and BIRD's own extractor
-(`baseline/src/util.py: sql_response_extract`) turns the reply into `pred_sqls`. The agent never sees
-`sol_sql` or the test cases. Median 3 turns and 32 seconds per task.
+A Claude Code agent with Claude Opus 5.5, which can run SQL on a private copy of the task's database. Every
+call is rolled back. The agent never sees `sol_sql` or the test cases.
 
 ## How it was scored
 
