@@ -22,8 +22,8 @@ baseline prompt.
 
 It's the same agent, tool and scoring as the [Flash run](../bird_critic_flash_agent/README.md), run on the
 530-task set with BIRD's `post_schema.jsonl` schemas:
-- **The agent:** one `claude -p` call per task, with one SQL tool on a rolled-back copy of the task's database. It never sees `sol_sql` or the test cases. Median 3 turns and 32 seconds per task.
-- **Scorer:** BIRD's official evaluator in `--mode pred`, with the solution SQL and test cases BIRD sends on request. The code and the Windows evaluator patch are in `../bird_critic_flash_agent/code/`.
+- **The agent:** Claude Opus 5.5, with SQL access to a rolled-back copy of the task's database. It never sees `sol_sql` or the test cases.
+- **Scorer:** BIRD's official evaluator in `--mode pred`, with the solution SQL and test cases BIRD sends on request. The evaluator has the same Windows changes as in the Flash run.
 
 ## Files
 
