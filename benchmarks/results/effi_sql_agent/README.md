@@ -11,9 +11,12 @@ repo because it is our submission, not because schema selection is part of it.
 ## Result
 
 Scored with the benchmark's own evaluator (`diff_sql/evaluation/eval_postgresql_execution.py`,
-`EVAL_SQL_MODE=end2end`), on our machine. Leaderboard numbers are BIRD's to verify.
+`EVAL_SQL_MODE=end2end`), on our machine.
 
-| metric | ours | #1 on the leaderboard (GPT-5.5-Xhigh) |
+**Status, 2026-12-08:** BIRD scored and verified this entry, and lists it #1 at R-VES 91.17, Coverage@2x 77.67 and
+GMS 4.6826 ([leaderboard](https://bird-critic.github.io/)). The table below is our own earlier run of the evaluator.
+
+| metric | ours | previous #1 (GPT-5.5-Xhigh) |
 |---|---|---|
 | R-VES | **91.58** | 82.42 |
 | Coverage@2x | **78.67** | 61.00 |
