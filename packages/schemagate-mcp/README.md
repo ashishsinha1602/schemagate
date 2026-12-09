@@ -9,6 +9,7 @@ the `schemagate-mcp` command.
 uvx schemagate-mcp --url demo                              # the bundled sample schema, no database needed
 uvx schemagate-mcp --url postgresql://user@host:5432/db    # or your own database
 pip install schemagate-mcp                                 # or install it
+uvx schemagate-mcp setup                                   # optional: your own AI model and key help pick the tables
 ```
 
 Keep a password out of the command line. Either give the connection as separate fields, with the password typed
