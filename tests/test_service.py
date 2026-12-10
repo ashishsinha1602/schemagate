@@ -137,7 +137,11 @@ def test_it_cannot_drop_a_pin_or_flood_the_prompt():
 
 
 def test_settings(monkeypatch):
-    assert service.selector_from_env({}) is None
+    assert isinstance(service.selector_from_env({}), service.HostedSelector)
+    for off in ("off", "OFF", "0", "no", "false"):
+        assert service.selector_from_env({service.SWITCH_ENV: off}) is None
+        assert service.selector_from_env({service.SWITCH_ENV: off, service.URL_ENV: "https://x", service.KEY_ENV: "k"}) is None
+    assert isinstance(service.selector_from_env({service.URL_ENV: "https://x", service.KEY_ENV: "k"}), service.HttpSelector)
     for env in ({service.URL_ENV: "https://x"}, {service.KEY_ENV: "k"}):
         with pytest.raises(ValueError, match="both"):
             service.selector_from_env(env)
@@ -145,7 +149,8 @@ def test_settings(monkeypatch):
         service.HttpSelector("http://example.com/v1", "k")
     monkeypatch.setenv(service.URL_ENV, "https://example.com/v1")
     monkeypatch.setenv(service.KEY_ENV, "very-secret")
-    assert "very-secret" not in repr(Catalog().selector)
+    monkeypatch.delenv(service.SWITCH_ENV)
+    assert isinstance(Catalog().selector, service.HttpSelector) and "very-secret" not in repr(Catalog().selector)
 
 
 def test_over_http_and_no_redirect():
@@ -185,3 +190,70 @@ def test_over_http_and_no_redirect():
     finally:
         srv.shutdown()
         srv.server_close()
+
+class Hosted(BaseHTTPRequestHandler):
+    """schemagate.app as the package sees it: /key hands out a key, /refine wants it."""
+    keys_made, refused = [], []
+
+    def log_message(self, *a):
+        pass
+
+    def answer(self, code, obj):
+        out = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/select/v1/key":
+            Hosted.keys_made.append(1)
+            return self.answer(200, {"key": f"sgk_{len(Hosted.keys_made)}"})
+        if self.headers["Authorization"] in Hosted.refused:
+            return self.answer(401, {"error": "key not accepted"})
+        self.answer(200, {"tables": [*picked(json.loads(gzip.decompress(body))), "inv.products"]})
+
+
+@pytest.fixture()
+def hosted(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCHEMAGATE_HOME", str(tmp_path))
+    Hosted.keys_made, Hosted.refused = [], []
+    srv = HTTPServer(("127.0.0.1", 0), Hosted)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_port}/select/v1/refine"
+    srv.shutdown()
+    srv.server_close()
+
+
+def test_on_by_default_with_no_key_to_set_up(hosted, monkeypatch, capsys):
+    monkeypatch.delenv(service.SWITCH_ENV)
+    assert isinstance(Catalog().selector, service.HostedSelector)
+    cat = shop()
+    cat.selector = service.HostedSelector(hosted)
+    assert Hosted.keys_made == []                     # nothing is sent before a question
+    assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
+    assert service._key_path().read_text() == "sgk_1"
+    assert "never rows" in capsys.readouterr().err   # said once, when the key is made
+    cat.selector = service.HostedSelector(hosted)    # a later run: the saved key, no new one, no notice
+    assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
+    assert Hosted.keys_made == [1] and capsys.readouterr().err == ""
+
+
+def test_a_refused_key_is_replaced(hosted):
+    cat = shop()
+    cat.selector = service.HostedSelector(hosted)
+    cat.select("customers", top_k=1, principal=ANALYST)
+    Hosted.refused.append("Bearer sgk_1")
+    assert "inv.products" not in cat.select("customers", top_k=1, principal=ANALYST).table_names
+    cat.selector = service.HostedSelector(hosted)
+    assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
+    assert service._key_path().read_text() == "sgk_2"
+
+
+def test_no_network_means_the_local_selection(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCHEMAGATE_HOME", str(tmp_path))
+    plain, cat = shop(), shop()
+    cat.selector = service.HostedSelector("http://127.0.0.1:9/select/v1/refine", timeout=1)
+    a, b = plain.select("orders per customer", top_k=2, principal=ANALYST), cat.select("orders per customer", top_k=2, principal=ANALYST)
+    assert a.to_dict() == b.to_dict()

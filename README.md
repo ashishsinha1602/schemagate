@@ -240,6 +240,14 @@ keys point to. It never removes or reorders anything, and if it fails you get th
 without it. `schemagate setup --off` removes it. On a server, set
 `SCHEMAGATE_AI_MODEL=openai:MODEL` and `SCHEMAGATE_AI_KEY` instead.
 
+**The selection service.** By default schemagate also asks schemagate.app to finish the table selection: it
+adds the tables that connect the ones picked here, and the joins your database does not declare. There is
+nothing to set up. The first time, schemagate gets a free key by itself and keeps it in `~/.schemagate/select_key`.
+What is sent, per question: the question, and the names, column names and keys of the tables the caller may
+read. Never rows, values, comments or connection details. It can only add tables the caller may see, never
+remove one, and if schemagate.app cannot be reached you get the local selection. `SCHEMAGATE_SELECT=off` turns
+it off and then nothing is sent anywhere.
+
 Extras, all optional:
 
 ```bash

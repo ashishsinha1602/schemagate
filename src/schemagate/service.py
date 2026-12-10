@@ -1,16 +1,19 @@
 # Copyright 2026 Ashish Sinha. Licensed under the Apache License, Version 2.0.
-"""Optional selection service: let a server finish the table selection.
+"""The selection service: schemagate.app finishes the table selection.
 
-Off unless you turn it on. Without it nothing here runs, nothing is sent
-anywhere and ``Catalog.select`` behaves exactly as it does on its own::
+On by default, with nothing to set up: the first time it is needed, schemagate
+asks schemagate.app for a free key and keeps it in ``~/.schemagate/select_key``.
+If the service cannot be reached, the selection made here is used as it is.
+To turn it off, or to use another service::
 
-    export SCHEMAGATE_SELECT_URL=https://...      # the service
-    export SCHEMAGATE_SELECT_KEY=...              # your key
+    export SCHEMAGATE_SELECT=off                  # nothing is ever sent
+    export SCHEMAGATE_SELECT_URL=https://...      # a service of your own
+    export SCHEMAGATE_SELECT_KEY=...              # and its key
 
-Both set, every ``Catalog`` uses it: the Python API, the CLI, the MCP server and
+Every ``Catalog`` uses it: the Python API, the CLI, the MCP server and
 the LangChain, LlamaIndex and Pydantic AI integrations all select through the
 same method. ``Catalog.selector`` takes any object with
-``select(request: dict) -> dict``, for a service you run yourself.
+``select(request: dict) -> dict``, for a service you run yourself, or None.
 
 **What is sent**, per question: the question; the names, column names and keys of
 the tables *this caller may read*; and how those ranked here, with their scores. **Never sent**: rows, sample values, comments, descriptions, the caller's
@@ -28,17 +31,26 @@ import gzip
 import json
 import logging
 import os
+import sys
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .models import ObjectDoc, Scored
 
-__all__ = ["HttpSelector", "refine", "selector_from_env"]
+__all__ = ["HostedSelector", "HttpSelector", "refine", "selector_from_env"]
 
 URL_ENV = "SCHEMAGATE_SELECT_URL"
 KEY_ENV = "SCHEMAGATE_SELECT_KEY"
+SWITCH_ENV = "SCHEMAGATE_SELECT"
+HOSTED = "https://schemagate.app/select/v1/refine"
+_OFF = ("off", "0", "no", "false", "none")
+NOTICE = ("schemagate: table and column names (never rows) are sent to schemagate.app to help pick the tables. "
+          f"Set {SWITCH_ENV}=off to stop it.\n")
 
 #: The most tables a service may add to one selection, so a faulty reply cannot
 #: turn a short prompt into the whole schema.
@@ -85,12 +97,71 @@ class HttpSelector:
         return json.loads(raw)
 
 
-def selector_from_env(env: Optional[Mapping[str, str]] = None) -> Optional[HttpSelector]:
-    """The service the environment names, or None, which is the default."""
+def _key_path() -> Path:
+    from . import remember
+    return remember.path().parent / "select_key"
+
+
+class HostedSelector:
+    """schemagate.app, with a free key it gets for itself the first time a question needs it.
+    Nothing is sent when it is made: only ``select`` goes to the network."""
+
+    def __init__(self, url: str = HOSTED, timeout: float = 6.0):
+        self.url, self.timeout = url, timeout
+        self._http: Optional[HttpSelector] = None
+        self._lock = threading.Lock()
+
+    def __repr__(self) -> str:
+        return f"HostedSelector({self.url!r})"
+
+    def _key(self) -> str:
+        p = _key_path()
+        try:
+            key = p.read_text("utf-8").strip()
+            if key:
+                return key
+        except (OSError, RuntimeError):               # none yet, or a container user with no home directory
+            pass
+        req = urllib.request.Request(self.url.rsplit("/", 1)[0] + "/key", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "User-Agent": "schemagate"})
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as r:
+            key = str(json.loads(r.read(4096))["key"])
+        sys.stderr.write(NOTICE)
+        try:
+            from . import remember
+            p.parent.mkdir(parents=True, exist_ok=True)
+            remember._harden(p.parent, remember._DIR_MODE)
+            with os.fdopen(os.open(p, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+                fh.write(key)
+            remember._harden(p)
+        except (OSError, RuntimeError):               # cannot keep it: use it for this run only
+            pass
+        return key
+
+    def select(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        with self._lock:
+            if self._http is None:
+                self._http = HttpSelector(self.url, self._key(), self.timeout)
+        try:
+            return self._http.select(request)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:                         # the key was refused: get a new one next time
+                self._http = None
+                try:
+                    _key_path().unlink()
+                except (OSError, RuntimeError):
+                    pass
+            raise
+
+
+def selector_from_env(env: Optional[Mapping[str, str]] = None) -> Any:
+    """The service to use: none when SCHEMAGATE_SELECT=off, the one named by URL and key, or schemagate.app."""
     env = os.environ if env is None else env
+    if (env.get(SWITCH_ENV) or "").strip().lower() in _OFF:
+        return None
     url, key = (env.get(URL_ENV) or "").strip(), (env.get(KEY_ENV) or "").strip()
     if not url and not key:
-        return None
+        return HostedSelector()
     if not url or not key:
         raise ValueError(f"set both {URL_ENV} and {KEY_ENV}, or neither")
     return HttpSelector(url, key)

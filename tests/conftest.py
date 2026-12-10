@@ -16,6 +16,8 @@ os.environ.setdefault("SCHEMAGATE_AUTO_EMBEDDER", "0")
 os.environ.setdefault("SCHEMAGATE_AUTO_DESCRIBE", "0")
 # And a model named in the developer's shell must not be called by the suite.
 os.environ["SCHEMAGATE_AI_MODEL"] = "off"
+# Nor the hosted selection service (on by default for users): the suite sends nothing anywhere.
+os.environ["SCHEMAGATE_SELECT"] = "off"
 sys.path.insert(0, os.path.dirname(__file__))
 from schema_fixture import DDL, HINTS
 from schemagate import Catalog
