@@ -156,6 +156,11 @@ def _run_sql_only(args, url) -> int:
     return 0
 
 
+def cmd_setup(args) -> int:
+    from .own_ai import setup
+    return setup(show=args.show, off=args.off)
+
+
 def cmd_demo(args) -> int:
     from .demo_schema import demo_catalog
 
@@ -710,6 +715,11 @@ def build_parser() -> argparse.ArgumentParser:
                        help="also read the distinct values of short string "
                             "columns, so the model does not have to guess "
                             "whether a status reads 'denied' or 'DENIED'")
+
+    setup = sub.add_parser("setup", help="optional: use your own AI model and key to help pick the tables")
+    setup.add_argument("--show", action="store_true", help="say which model is set up, and change nothing")
+    setup.add_argument("--off", action="store_true", help="remove the saved model and key")
+    setup.set_defaults(func=cmd_setup)
 
     demo = sub.add_parser("demo", help="run against the bundled schema")
     demo.add_argument("question", nargs="?")

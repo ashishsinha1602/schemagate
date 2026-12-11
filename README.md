@@ -222,11 +222,31 @@ in the prompt text.
 
 ```bash
 pip install schemagate
+schemagate setup        # optional: use your own AI model and key; Enter skips
 ```
 
-That's the whole thing. One dependency (SQLAlchemy), no API key, no model
+The first line is the whole thing. One dependency (SQLAlchemy), no API key, no model
 download. The default embedder is a hashed n-gram vectoriser that runs offline
 and gives byte-identical results on every machine.
+
+**`schemagate setup`** asks which AI, your key and which model.
+Skip it, or never run it, and schemagate works as it always has. After it, your own model helps pick the
+tables everywhere: Python, the CLI, MCP, Studio, LangChain, LangGraph, LlamaIndex and Pydantic AI. OpenAI, Anthropic,
+Gemini, or any OpenAI-style address (Azure, OpenRouter, a local Ollama). No extra package is needed.
+
+It makes one short call per question, billed by your provider. The call carries the question, and the names and
+descriptions (or column names) of up to 20 tables, never rows. The model can add a table, with the lookup tables its
+keys point to. It never removes or reorders anything, and if it fails you get the selection you would have had
+without it. `schemagate setup --off` removes it. On a server, set
+`SCHEMAGATE_AI_MODEL=openai:MODEL` and `SCHEMAGATE_AI_KEY` instead.
+
+**Optional: the compiled selection add-on.** `pip install "schemagate[select]"` also installs
+`schemagate-select`, a free compiled add-on that finishes the table selection on your machine: it adds the
+tables that connect the ones picked, and the joins your database does not declare. Nothing is sent anywhere and
+no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the plain
+selection. Wheels exist for Windows x86_64 and Linux x86_64/ARM, Python 3.10-3.13; elsewhere the extra installs
+nothing. A plain `pip install schemagate` does not include it and selects exactly as before.
+`SCHEMAGATE_SELECT=off` turns it off. For MCP: `uvx --from "schemagate[mcp,select]" schemagate-mcp`.
 
 Extras, all optional:
 

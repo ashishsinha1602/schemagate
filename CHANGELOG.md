@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.26.0
+
+- **Optional compiled selection add-on.** `pip install "schemagate[select]"` adds `schemagate-select`, a
+  compiled add-on that runs on your machine and finishes the table selection: the tables that connect the ones
+  picked, and the joins the database does not declare. It only ever adds tables the caller may see; if it is
+  missing or fails, the selection is the plain one. `SCHEMAGATE_SELECT=off` turns it off. Wheels: Windows
+  x86_64, Linux x86_64 and ARM, Python 3.10-3.13; on other platforms the extra installs nothing.
+- **Nothing changes without it.** A plain `pip install schemagate` does not depend on the add-on, and every
+  route (Python, CLI, MCP, LangChain, LlamaIndex, Pydantic AI) selects exactly as in 1.25.0.
+- **Optional: your own AI model helps pick the tables.** `schemagate setup` asks which AI (OpenAI, Anthropic,
+  Gemini or any OpenAI-style address), your key and the model; on a server, set `SCHEMAGATE_AI_MODEL` and
+  `SCHEMAGATE_AI_KEY`. One short call per question, carrying the question and table and column names, never rows.
+  It only adds tables the model names and the lookup tables their keys point to; it never removes or reorders
+  anything. Not set up, nothing is called. `schemagate setup --off` removes it.
+- `SCHEMAGATE_SELECT=off` also stops the add-on being used for your own model.
+- `SCHEMAGATE_SELECT_URL` and `SCHEMAGATE_SELECT_KEY` point the same hook at a selection service of your own
+  over HTTPS instead.
+
 ## 1.25.0
 
 - **The server now learns from the queries your agent runs, and learning no longer costs a table.** Two changes.

@@ -376,7 +376,7 @@ class Scored:
     #: printed a value the type said could not occur. `covers` went the same
     #: way: the coverage pass has written it since 5199001 and this line did
     #: not say so. The list is checked against the code in test_selection_record.
-    reason: str = "vector"     # hybrid | vector | lexical | fk | pinned | covers | term
+    reason: str = "vector"     # hybrid | vector | lexical | fk | pinned | covers | term | model
 
 
 #: The first line of a fragment rendered for a caller who cannot see everything. It names nothing
@@ -413,6 +413,9 @@ class Selection:
     #: Whether this caller may see a foreign key's target, so the fragment
     #: does not name a hidden table through an FK line. Set by Catalog.select.
     ref_visible: Optional[Callable[[str], bool]] = None
+    #: Joins between the selected tables that the database does not declare, from the optional
+    #: selection service (``schemagate.service``). Empty without one, and then the fragment is unchanged.
+    joins: List[str] = field(default_factory=list)
 
     @property
     def objects(self) -> List[ObjectDoc]:
@@ -444,10 +447,12 @@ class Selection:
                          question=self.question, ref_visible=self.ref_visible)
             for d in self.objects)
         body = ddl
+        if self.joins:
+            body = "-- Joins worked out from the names, not declared:\n" + "\n".join("-- " + j for j in self.joins) + "\n\n" + body
         if self.meanings:
             # Above the DDL, so the model reads what "revenue" means before it
             # reads the columns it might otherwise guess from.
-            body = "-- What the business terms in this question mean:\n" + "\n".join(self.meanings) + "\n\n" + ddl
+            body = "-- What the business terms in this question mean:\n" + "\n".join(self.meanings) + "\n\n" + body
         if self.rules:
             body = "-- Business rules to follow:\n" + "\n".join("-- " + r for r in self.rules) + "\n\n" + body
         # Only above a schema: a caller shown nothing gets nothing, not a notice alone.

@@ -2119,6 +2119,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
     if args[:2] == ["-m", "schemagate.mcp_server"]:
         args = args[2:]
+    if args[:1] == ["setup"]:                   # the same command, for people who only have this one
+        from .cli import main as cli_main
+        raise SystemExit(cli_main(args))
     if args[:1] in (["login"], ["connections"]):
         raise SystemExit(_connections_cli(args))
     a = ap.parse_args(args)
