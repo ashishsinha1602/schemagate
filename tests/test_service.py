@@ -137,11 +137,7 @@ def test_it_cannot_drop_a_pin_or_flood_the_prompt():
 
 
 def test_settings(monkeypatch):
-    assert isinstance(service.selector_from_env({}), service.HostedSelector)
-    for off in ("off", "OFF", "0", "no", "false"):
-        assert service.selector_from_env({service.SWITCH_ENV: off}) is None
-        assert service.selector_from_env({service.SWITCH_ENV: off, service.URL_ENV: "https://x", service.KEY_ENV: "k"}) is None
-    assert isinstance(service.selector_from_env({service.URL_ENV: "https://x", service.KEY_ENV: "k"}), service.HttpSelector)
+    assert service.selector_from_env({}) is None
     for env in ({service.URL_ENV: "https://x"}, {service.KEY_ENV: "k"}):
         with pytest.raises(ValueError, match="both"):
             service.selector_from_env(env)
@@ -149,8 +145,7 @@ def test_settings(monkeypatch):
         service.HttpSelector("http://example.com/v1", "k")
     monkeypatch.setenv(service.URL_ENV, "https://example.com/v1")
     monkeypatch.setenv(service.KEY_ENV, "very-secret")
-    monkeypatch.delenv(service.SWITCH_ENV)
-    assert isinstance(Catalog().selector, service.HttpSelector) and "very-secret" not in repr(Catalog().selector)
+    assert "very-secret" not in repr(Catalog().selector)
 
 
 def test_over_http_and_no_redirect():
@@ -191,69 +186,67 @@ def test_over_http_and_no_redirect():
         srv.shutdown()
         srv.server_close()
 
-class Hosted(BaseHTTPRequestHandler):
-    """schemagate.app as the package sees it: /key hands out a key, /refine wants it."""
-    keys_made, refused = [], []
+class Compiled:
+    """Stands in for the schemagate_select wheel: refine adds inv.products, add_needed is recorded."""
+    __version__ = "0.0.test"
 
-    def log_message(self, *a):
-        pass
+    def __init__(self):
+        self.calls = []
 
-    def answer(self, code, obj):
-        out = json.dumps(obj).encode()
-        self.send_response(code)
-        self.send_header("Content-Length", str(len(out)))
-        self.end_headers()
-        self.wfile.write(out)
+    def refine(self, owner, request):
+        self.calls.append(owner)
+        return {"tables": [*picked(request), "inv.products"], "joins": []}
 
-    def do_POST(self):
-        body = self.rfile.read(int(self.headers["Content-Length"]))
-        if self.path == "/select/v1/key":
-            Hosted.keys_made.append(1)
-            return self.answer(200, {"key": f"sgk_{len(Hosted.keys_made)}"})
-        if self.headers["Authorization"] in Hosted.refused:
-            return self.answer(401, {"error": "key not accepted"})
-        self.answer(200, {"tables": [*picked(json.loads(gzip.decompress(body))), "inv.products"]})
+    def add_needed(self, *args):
+        self.calls.append("add_needed")
+        return [], False
 
 
-@pytest.fixture()
-def hosted(tmp_path, monkeypatch):
-    monkeypatch.setenv("SCHEMAGATE_HOME", str(tmp_path))
-    Hosted.keys_made, Hosted.refused = [], []
-    srv = HTTPServer(("127.0.0.1", 0), Hosted)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{srv.server_port}/select/v1/refine"
-    srv.shutdown()
-    srv.server_close()
-
-
-def test_on_by_default_with_no_key_to_set_up(hosted, monkeypatch, capsys):
-    monkeypatch.delenv(service.SWITCH_ENV)
-    assert isinstance(Catalog().selector, service.HostedSelector)
+def test_the_compiled_add_on_is_used_when_installed_and_sends_nothing(monkeypatch):
+    import sys
+    mod = Compiled()
+    monkeypatch.setitem(sys.modules, "schemagate_select", mod)
+    assert service.selector_from_env({}).__class__ is service.LocalSelector
+    assert service.selector_from_env({service.SWITCH_ENV: "off"}) is None
+    assert isinstance(service.selector_from_env({service.URL_ENV: "https://x", service.KEY_ENV: "k"}), service.HttpSelector)
     cat = shop()
-    cat.selector = service.HostedSelector(hosted)
-    assert Hosted.keys_made == []                     # nothing is sent before a question
+    cat.selector = service.selector_from_env({})
     assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
-    assert service._key_path().read_text() == "sgk_1"
-    assert "never rows" in capsys.readouterr().err   # said once, when the key is made
-    cat.selector = service.HostedSelector(hosted)    # a later run: the saved key, no new one, no notice
-    assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
-    assert Hosted.keys_made == [1] and capsys.readouterr().err == ""
+    assert mod.calls == ["local"]
 
 
-def test_a_refused_key_is_replaced(hosted):
-    cat = shop()
-    cat.selector = service.HostedSelector(hosted)
-    cat.select("customers", top_k=1, principal=ANALYST)
-    Hosted.refused.append("Bearer sgk_1")
-    assert "inv.products" not in cat.select("customers", top_k=1, principal=ANALYST).table_names
-    cat.selector = service.HostedSelector(hosted)
-    assert "inv.products" in cat.select("customers", top_k=1, principal=ANALYST).table_names
-    assert service._key_path().read_text() == "sgk_2"
+def test_without_the_add_on_nothing_changes(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "schemagate_select", None)      # import fails
+    assert service.compiled() is None and service.selector_from_env({}) is None
 
 
-def test_no_network_means_the_local_selection(tmp_path, monkeypatch):
-    monkeypatch.setenv("SCHEMAGATE_HOME", str(tmp_path))
+def test_an_add_on_that_fails_leaves_the_local_selection(monkeypatch):
+    import sys
+    mod = Compiled()
+    mod.refine = lambda owner, request: (_ for _ in ()).throw(RuntimeError("boom"))
+    monkeypatch.setitem(sys.modules, "schemagate_select", mod)
     plain, cat = shop(), shop()
-    cat.selector = service.HostedSelector("http://127.0.0.1:9/select/v1/refine", timeout=1)
-    a, b = plain.select("orders per customer", top_k=2, principal=ANALYST), cat.select("orders per customer", top_k=2, principal=ANALYST)
-    assert a.to_dict() == b.to_dict()
+    cat.selector = service.selector_from_env({})
+    assert plain.select("orders per customer", top_k=2, principal=ANALYST).to_dict() == \
+        cat.select("orders per customer", top_k=2, principal=ANALYST).to_dict()
+
+
+def test_own_model_uses_the_add_on_when_installed(monkeypatch):
+    import sys
+    from schemagate import own_ai
+    mod = Compiled()
+    monkeypatch.setitem(sys.modules, "schemagate_select", mod)
+    monkeypatch.delenv(service.SWITCH_ENV, raising=False)
+    assert own_ai.add_needed(object(), "q", [], []) == ([], False) and mod.calls == ["add_needed"]
+
+
+def test_off_turns_the_add_on_off_for_the_own_model_too(monkeypatch):
+    import sys
+    mod = Compiled()
+    monkeypatch.setitem(sys.modules, "schemagate_select", mod)
+    monkeypatch.setenv(service.SWITCH_ENV, "off")
+    assert service.compiled() is None
+    from schemagate import own_ai
+    own_ai.add_needed(object(), "q", [], [])          # the public path runs; whatever it returns, not the add-on
+    assert mod.calls == []

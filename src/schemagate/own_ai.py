@@ -228,8 +228,13 @@ def add_needed(ai: Any, question: str, chosen: Sequence[Scored], ranked: Sequenc
     """What to put after ``chosen``, and whether the model answered.
 
     ``ranked`` is every table this caller may see, best first: the model is shown the first
-    ``candidates`` of them and nothing outside the list can come back.
+    ``candidates`` of them and nothing outside the list can come back. With the compiled add-on
+    (``schemagate-select``) installed, its version runs instead: it also joins the named tables to each other.
     """
+    from .service import compiled
+    module = compiled()
+    if module is not None and callable(getattr(module, "add_needed", None)):
+        return module.add_needed(ai, question, chosen, ranked, principal, top_k, candidates, expand_fks)
     from .rerank import SYSTEM, build_prompt, parse_choice
     head = list(ranked[:candidates])
     try:

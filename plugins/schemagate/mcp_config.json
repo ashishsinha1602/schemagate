@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "schemagate-mcp==1.25.0",
+        "schemagate-mcp==1.26.0",
         "schemagate-mcp"
       ],
       "env": {

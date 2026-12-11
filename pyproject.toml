@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate"
-version = "1.25.0"
+version = "1.26.0"
 description = "91% fewer schema tokens for text-to-SQL: send the model only the tables the question needs and the caller may read. PostgreSQL, MySQL, SQL Server, Oracle, SQLite; LangChain, LlamaIndex, MCP."
 readme = "README.md"
 license = "Apache-2.0"
@@ -73,6 +73,10 @@ all         = ["oracledb>=2.4", "psycopg[binary]>=3.1", "pyodbc>=5.0",
 # quantum-safe signed audit log (ML-DSA-65, FIPS 204) -- PyCA cryptography, OpenSSL-backed;
 # 48 is the first release where ML-DSA works on every platform
 pq          = ["cryptography>=48"]
+# the compiled table-selection add-on (binary wheels: Windows x86_64, Linux x86_64 and ARM, Python 3.10-3.13).
+# Opt-in only: a plain install never pulls it and selects exactly as before. Where no wheel exists the
+# marker leaves it out, so the extra installs and behaves like a plain install.
+select      = ["schemagate-select>=0.3.0; python_version < '3.14' and ((sys_platform == 'win32' and platform_machine == 'AMD64') or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')))"]
 # integrations
 mcp         = ["mcp>=1.2", "sqlglot>=25"]  # sqlglot: run_query reads SQL with a parser
 langchain   = ["langchain-core>=0.3"]
