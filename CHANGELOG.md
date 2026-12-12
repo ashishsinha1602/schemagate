@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.26.1
 
 - **Oracle starts faster.** Schemas that hold nothing your login can read are found with one query instead of
   three each, and the dictionary is read over one connection. Measured on an Autonomous Database in another
