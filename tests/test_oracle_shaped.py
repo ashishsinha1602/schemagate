@@ -424,12 +424,101 @@ def test_vendor_maintained_failure_excludes_nothing():
     assert vendor_maintained(Boom()) == set()
 
 
+def test_populated_schemas_are_in_the_spelling_reflection_uses():
+    from sqlalchemy.dialects.oracle.oracledb import OracleDialect_oracledb
+    from schemagate.dialects import populated_schemas
+    eng = _fake_engine({"all_mviews": [("APP",), ("MixedCase",)]})
+    eng.dialect = OracleDialect_oracledb()
+    assert populated_schemas(eng) == {"app", "MixedCase"}
+
+
+def _reflect_counting(monkeypatch, populated):
+    """reflect() with the populated-schema answer fixed; returns (docs, schemas whose tables were listed)."""
+    import sqlalchemy
+    from schemagate.dialects import POPULATED_SCHEMAS
+    asked = []
+
+    class Inspector(FakeOracleInspector):
+        def get_table_names(self, schema=None):
+            asked.append(schema)
+            return super().get_table_names(schema)
+    monkeypatch.setattr(sqlalchemy, "inspect", lambda engine: Inspector())
+    monkeypatch.setitem(POPULATED_SCHEMAS, "oracle", populated)
+    return reflect(FakeEngine()), asked
+
+
+def test_empty_schemas_are_not_listed_one_by_one(monkeypatch):
+    """71 schemas, one with tables: 239 queries and 67 s to start against a database in another region."""
+    docs, asked = _reflect_counting(monkeypatch, lambda engine: {OWNER})
+    assert asked == [OWNER]
+    assert docs and {d.schema for d in docs} == {OWNER}
+
+
+def test_when_populated_schemas_cannot_be_read_every_schema_is_still_listed(monkeypatch):
+    def refused(engine):
+        raise RuntimeError("ORA-00942")
+    docs, asked = _reflect_counting(monkeypatch, refused)
+    assert OWNER in asked and "OTHER_APP" in asked
+    assert {d.schema for d in docs} == {OWNER, "OTHER_APP"}
+
+
+class _OneConnectionEngine:
+    """An Oracle-named engine whose held connection can be made to drop during reflection."""
+    dialect = FakeEngine.dialect
+
+    def __init__(self, size=5, drops=False):
+        self.pool = type("P", (), {"_max_overflow": 0, "size": lambda self: size})()
+        self.conn = type("C", (), {"invalidated": False, "drops": drops, "__enter__": lambda self: self,
+                                   "__exit__": lambda self, *exc: False})()
+        self.inspected = []
+
+    def connect(self):
+        return self.conn
+
+
+def _inspect_into(monkeypatch, engine):
+    import sqlalchemy
+
+    class Dropping(FakeOracleInspector):
+        def get_columns(self, name, schema=None):
+            engine.conn.invalidated = True
+            raise Exception("DPY-4011: the database or network closed the connection")
+
+    def inspect(bind):
+        engine.inspected.append("connection" if bind is engine.conn else "engine")
+        return Dropping() if bind is engine.conn and engine.conn.drops else FakeOracleInspector()
+    monkeypatch.setattr(sqlalchemy, "inspect", inspect)
+
+
+def test_oracle_is_reflected_over_one_connection(monkeypatch):
+    engine = _OneConnectionEngine()
+    _inspect_into(monkeypatch, engine)
+    assert reflect(engine)
+    assert engine.inspected == ["connection"]
+
+
+def test_a_connection_dropped_part_way_is_read_again_in_full(monkeypatch, docs):
+    """Per-table failures are tolerated, so without the re-read this returned a catalog with no tables."""
+    engine = _OneConnectionEngine(drops=True)
+    _inspect_into(monkeypatch, engine)
+    assert {d.qname for d in reflect(engine)} == {d.qname for d in docs}
+    assert engine.inspected == ["connection", "engine"]
+
+
+def test_a_pool_of_one_is_not_held_while_the_hooks_need_it(monkeypatch):
+    engine = _OneConnectionEngine(size=1)
+    _inspect_into(monkeypatch, engine)
+    assert reflect(engine)
+    assert engine.inspected == ["engine"]
+
+
 def test_non_oracle_engines_get_no_dictionary_query():
-    from schemagate.dialects import vendor_maintained, fill_unknown_types
+    from schemagate.dialects import fill_unknown_types, populated_schemas, vendor_maintained
     class PG:
         class dialect: name = "postgresql"
         def connect(self): raise AssertionError("must not connect")
     assert vendor_maintained(PG()) == set()
+    assert populated_schemas(PG()) is None
     cols = [{"name": "x", "type": "NULL"}]
     fill_unknown_types(PG(), None, "t", cols)
     assert cols[0]["type"] == "NULL"
