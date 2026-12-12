@@ -444,13 +444,46 @@ def reflect(engine_or_url, include=None, exclude=None,
     is visible from here. Reflection keeps whatever was sampled before the
     budget ran out and finishes normally; set it to ``0`` for no limit.
     """
-    import time as _time
-
     from sqlalchemy import inspect
 
     engine = (engine_from_url(engine_or_url)
               if isinstance(engine_or_url, str) else engine_or_url)
-    insp = inspect(engine)
+    options = dict(include=include, exclude=exclude, schemas=schemas, include_views=include_views,
+                   sample_values=sample_values, max_distinct=max_distinct, deny_columns=deny_columns,
+                   sample_budget=sample_budget)
+
+    from .dialects import ONE_CONNECTION
+    if engine.dialect.name in ONE_CONNECTION and _spare_connections(engine):
+        with engine.connect() as conn:
+            try:
+                docs = _reflect_with(engine, inspect(conn), **options)
+            except Exception:
+                if not conn.invalidated:
+                    raise
+            else:
+                if not conn.invalidated:
+                    return docs
+        # The connection dropped part-way. Per-table failures are tolerated below, so what was read may be
+        # missing tables: read it again from the pool, which replaces a dead connection.
+    return _reflect_with(engine, inspect(engine), **options)
+
+
+def _spare_connections(engine) -> bool:
+    """Can the pool hand out a second connection while one is held? The dialect hooks open their own."""
+    pool = getattr(engine, "pool", None)
+    if type(pool).__name__ == "NullPool":
+        return True
+    try:
+        overflow = pool._max_overflow
+        return overflow < 0 or pool.size() + overflow > 1
+    except (AttributeError, TypeError):
+        return False
+
+
+def _reflect_with(engine, insp, include, exclude, schemas, include_views, sample_values, max_distinct,
+                  deny_columns, sample_budget) -> List[ObjectDoc]:
+    """:func:`reflect`, over the Inspector it was given."""
+    import time as _time
 
     if schemas is None:
         # `None` is a real value here, not a missing one: a dialect with no
@@ -467,10 +500,13 @@ def reflect(engine_or_url, include=None, exclude=None,
         # pseudo-schema on Oracle and the user's entire database on PostgreSQL,
         # so one shared list of "internal-looking" names empties one engine's
         # catalog in order to tidy up another's.
-        from .dialects import is_internal_schema, vendor_maintained
+        from .dialects import is_internal_schema, populated_schemas, vendor_maintained
         maintained = vendor_maintained(engine)
         schemas = [s for s in schemas
                    if s not in maintained and not is_internal_schema(engine, s)]
+        populated = populated_schemas(engine)
+        if populated is not None:
+            schemas = [s for s in schemas if s in populated]
         default = insp.default_schema_name
         if default and default in schemas:
             schemas = [default] + [s for s in schemas if s != default]

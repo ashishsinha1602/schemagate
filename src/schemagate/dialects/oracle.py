@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, MutableMapping, Optional, Set
 from weakref import WeakKeyDictionary
 
-from . import FILL_UNKNOWN_TYPES, INTERNAL_SCHEMA, MAINTAINED_OBJECTS, MAINTAINED_SCHEMAS
+from . import FILL_UNKNOWN_TYPES, INTERNAL_SCHEMA, MAINTAINED_OBJECTS, MAINTAINED_SCHEMAS, POPULATED_SCHEMAS
 
 
 def maintained_schemas(engine) -> Set[str]:
@@ -25,6 +25,26 @@ def maintained_schemas(engine) -> Set[str]:
     # Compared raw, nothing ever matched, so every Autonomous Database caller
     # got Oracle's SH and SSB sample schemas reflected next to their own -- and
     # "how many active customers" picked sh.customers over the user's table.
+    normalize = getattr(engine.dialect, "normalize_name", None)
+    if normalize is None:                     # SQLAlchemy's rule: ALL-CAPS -> lower
+        def normalize(n): return n.lower() if n.isupper() else n
+    return {normalize(r[0]) for r in rows}
+
+
+def populated_schemas(engine) -> Set[str]:
+    """Owners of at least one table, view or materialized view this login can see.
+
+    ``get_schema_names()`` is every user in the database, and on Oracle most users own nothing the login can
+    read. Each one still cost three listing queries: 71 schemas on an Autonomous Database, one of them with
+    tables, took 67 s to start from another region, and an MCP client that waits 30 s gave up first.
+
+    The three views are the ones SQLAlchemy lists tables, views and materialized views from, so a schema
+    missing here is one its own calls would have returned nothing for.
+    """
+    with engine.connect() as conn:
+        rows = conn.exec_driver_sql(
+            "SELECT owner FROM all_tables UNION SELECT owner FROM all_views "
+            "UNION SELECT owner FROM all_mviews").fetchall()
     normalize = getattr(engine.dialect, "normalize_name", None)
     if normalize is None:                     # SQLAlchemy's rule: ALL-CAPS -> lower
         def normalize(n): return n.lower() if n.isupper() else n
@@ -156,6 +176,7 @@ def maintained_objects(engine) -> Set[tuple]:
 
 
 MAINTAINED_SCHEMAS["oracle"] = maintained_schemas
+POPULATED_SCHEMAS["oracle"] = populated_schemas
 MAINTAINED_OBJECTS["oracle"] = maintained_objects
 INTERNAL_SCHEMA["oracle"] = looks_internal
 FILL_UNKNOWN_TYPES["oracle"] = unknown_types

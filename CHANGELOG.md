@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.26.1
+
+- **Oracle starts faster.** Schemas that hold nothing your login can read are found with one query instead of
+  three each, and the dictionary is read over one connection. Measured on an Autonomous Database in another
+  region: 71 schemas, 35 tables and views, 68.6 s before and 8.4 s now. The catalog read is identical. An MCP client that
+  gives up after 30 seconds could not connect before.
+
 ## 1.26.0
 
 - **Optional compiled selection add-on.** `pip install "schemagate[select]"` adds `schemagate-select`, a
