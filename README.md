@@ -241,12 +241,18 @@ without it. `schemagate setup --off` removes it. On a server, set
 `SCHEMAGATE_AI_MODEL=openai:MODEL` and `SCHEMAGATE_AI_KEY` instead.
 
 **Optional: the compiled selection add-on.** `pip install "schemagate[select]"` also installs
-`schemagate-select`, a free compiled add-on that finishes the table selection on your machine: it adds the
+`schemagate-select`, a compiled add-on that finishes the table selection on your machine: it adds the
 tables that connect the ones picked, and the joins your database does not declare. Nothing is sent anywhere and
 no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the plain
-selection. Wheels exist for Windows x86_64 and Linux x86_64/ARM, Python 3.10-3.13; elsewhere the extra installs
-nothing. A plain `pip install schemagate` does not include it and selects exactly as before.
+selection. Wheels exist for Windows x86_64 and Linux x86_64, Python 3.10-3.13; on macOS and Python 3.14 the
+extra installs nothing, and on Linux ARM it cannot be installed yet (plain `pip install schemagate` works there).
+A plain `pip install schemagate` does not include it and selects exactly as before.
 `SCHEMAGATE_SELECT=off` turns it off. For MCP: `uvx --from "schemagate[mcp,select]" schemagate-mcp`.
+
+The add-on is proprietary, unlike schemagate itself (Apache-2.0). From `schemagate-select` 0.4.5 it is free for
+individuals; companies and other organisations may evaluate it free for 30 days, after which use by or for an
+organisation needs a paid licence: write to support@schemagate.app. The full terms are in the LICENSE file
+inside the package. schemagate itself, and every integration built on it, stays free and open source.
 
 Extras, all optional:
 
