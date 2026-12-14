@@ -1,9 +1,15 @@
 # schemagate-mcp
 
 The [schemagate](https://github.com/ashishsinha1602/schemagate) MCP server in one command, with everything it
-needs: the MCP server, every database driver and the model SDKs. This package has no code of its own: it
-installs `schemagate[all]` at the same version plus the drivers the core package has no extra for, and provides
-the `schemagate-mcp` command.
+needs: the MCP server, every database driver, the model SDKs and the compiled selection add-on. This package has
+no code of its own: it installs `schemagate[all,select]` at the same version plus the drivers the core package has
+no extra for, and provides the `schemagate-mcp` command.
+
+The add-on (`schemagate-select`) finishes the table selection on your machine: it adds the tables that connect the
+ones picked and the joins your database does not declare, sends nothing anywhere and needs no key. It only adds
+tables the caller may see. `SCHEMAGATE_SELECT=off` turns it off. It is proprietary, unlike schemagate (Apache-2.0):
+free for individuals; companies may evaluate it free for 30 days, then need a paid licence: write to
+support@schemagate.app. Where it has no wheel, the server runs exactly as before without it.
 
 ```bash
 uvx schemagate-mcp --url demo                              # the bundled sample schema, no database needed

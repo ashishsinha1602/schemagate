@@ -4,19 +4,20 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.26.2"
+version = "1.26.3"
 description = "One-command install of the schemagate MCP server, with every database driver and model SDK."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{name = "Ashish Sinha"}]
 # Exactly the same release of schemagate, with everything a server needs: the MCP extra, every database
-# driver and the model SDKs (`schemagate[all]`), plus the drivers that have no extra in the core package:
+# driver and the model SDKs (`schemagate[all]`), the compiled selection add-on (`select`: finishes the table
+# selection on this machine; SCHEMAGATE_SELECT=off turns it off), plus the drivers that have no extra in the core package:
 # pymssql (SQL Server without a system ODBC driver), DuckDB, Snowflake, Databricks and BigQuery. The core
 # package stays one dependency; this is the one-command server install. It adds no code: the
 # `schemagate-mcp` command is the core package's server entry point.
 dependencies = [
-  "schemagate[all]==1.26.2",
+  "schemagate[all,select]==1.26.3",
   "pymssql>=2.3",
   "duckdb-engine>=0.13",
   "snowflake-sqlalchemy>=1.7",

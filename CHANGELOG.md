@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.26.3
+
+- **The MCP server now installs the compiled selection add-on everywhere we ship it.** `uvx schemagate-mcp`
+  (and `pip install schemagate-mcp`), the Claude Code, Copilot and Antigravity plugins that run it, the Gemini
+  extension, the Docker image and the OCI one-click stack all install `schemagate-select` on the machines it has
+  wheels for. Before, only `pip install "schemagate[select]"` brought it in. Elsewhere, and with
+  `SCHEMAGATE_SELECT=off`, the server selects exactly as before. The add-on is proprietary: free for individuals;
+  companies get a 30-day evaluation and then need a licence.
+- The Docker image installs its hash-locked requirements with `--no-deps`, so the lock stays complete and
+  schemagate itself is always the copy built from the checkout. A test checks every channel asks for the add-on.
+- No change to the `schemagate` package itself: a plain `pip install schemagate` still does not pull in the add-on.
+
 ## 1.26.2
 
 - **The compiled add-on now installs on every common machine.** `pip install "schemagate[select]"` left the
