@@ -5,8 +5,9 @@
 - **`uvx schemagate-mcp` starts about three times faster the first time.** It used to install every database
   driver and model SDK up front: 15,800 files, of which the Snowflake, Databricks, BigQuery and DuckDB drivers
   were 6,700 and the Anthropic, OpenAI and Google SDKs another 7,100. On Windows, unpacking them made the first
-  start take about a minute (61 s measured, against 21 s now on the same laptop with an empty cache), long
-  enough for some MCP clients to give up on the server. Table picking uses none of them.
+  start take up to a minute, long enough for some MCP clients to give up on the server. Table picking uses none
+  of them. First start with an empty cache, measured on fresh GitHub machines: Windows 33-43 s -> 12-15 s,
+  macOS 3-4 s -> 2 s, Linux 4-7 s -> 2-3 s; download 836-1,230 MB -> 187-288 MB.
 - `schemagate-mcp` now installs the server, the selection add-on, the PostgreSQL, MySQL, SQL Server and Oracle
   drivers and keyring. The first time the server opens a Snowflake, Databricks, BigQuery or DuckDB database, or
   is given a key for an Anthropic, OpenAI or Google model, it installs that one driver or SDK into its own

@@ -53,7 +53,7 @@ drivers = [
 ]
 # the model SDKs, for SCHEMAGATE_MCP_PROVIDER (answer, rerank, semantic_query, deep_answer) and auto-describe
 ai = ["anthropic>=0.40", "openai>=1.40", "google-genai>=1.0"]
-# everything up front, as `schemagate-mcp` installed it up to 1.26.5
+# everything up front, as `schemagate-mcp` installed it up to 1.26.4
 all = [
   "snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'",
   "databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')",
@@ -61,6 +61,7 @@ all = [
   "duckdb-engine>=0.13",
   "anthropic>=0.40", "openai>=1.40", "google-genai>=1.0",
 ]
+
 [project.urls]
 Homepage = "https://github.com/ashishsinha1602/schemagate"
 Source = "https://github.com/ashishsinha1602/schemagate"
