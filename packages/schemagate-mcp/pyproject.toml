@@ -4,32 +4,30 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.26.4"
-description = "One-command install of the schemagate MCP server, with every database driver and model SDK."
+version = "1.26.5"
+description = "One-command install of the schemagate MCP server. Starts fast; installs the Snowflake, Databricks, BigQuery and DuckDB drivers and the model SDKs the first time they are needed."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{name = "Ashish Sinha"}]
-# Exactly the same release of schemagate, with everything a server needs: the MCP extra, every database
-# driver and the model SDKs (`schemagate[all]`), the compiled selection add-on (`select`: finishes the table
-# selection on this machine; SCHEMAGATE_SELECT=off turns it off), plus the drivers that have no extra in the core package:
-# pymssql (SQL Server without a system ODBC driver), DuckDB, Snowflake, Databricks and BigQuery. The core
-# package stays one dependency; this is the one-command server install. It adds no code: the
-# `schemagate-mcp` command is the core package's server entry point.
+# Exactly the same release of schemagate, with what a server needs to start: the MCP extra, the compiled
+# selection add-on (`select`: finishes the table selection on this machine; SCHEMAGATE_SELECT=off turns it off),
+# the drivers for PostgreSQL, MySQL, SQL Server and Oracle (`databases`, plus pymssql for SQL Server without a
+# system ODBC driver; SQLite needs none) and keyring. It adds no code: the `schemagate-mcp` command is the core
+# package's server entry point.
+#
+# The Snowflake, Databricks, BigQuery and DuckDB drivers and the Anthropic, OpenAI and Google model SDKs are not
+# installed up front any more. They were 13,800 of the 15,800 files this package used to install, and unpacking
+# them made a first start on Windows take 30-60 s, for people who use none of them (table picking needs no
+# model). The server installs one the first time it is needed (schemagate/ondemand.py; SCHEMAGATE_AUTO_INSTALL=0
+# turns that off). The extras below install them up front instead: `schemagate-mcp[all]` is the old package.
 dependencies = [
-  "schemagate[all,select]==1.26.4",
+  "schemagate[mcp,select,databases]==1.26.5",
   "pymssql>=2.3",
-  "duckdb-engine>=0.13",
-  # The markers keep `uvx schemagate-mcp` from compiling anything: a driver is left out where its wheels are missing,
-  # because a compile fails on machines without a C compiler and then the server never starts.
-  # Snowflake and BigQuery (grpcio, google-crc32c) have no Windows ARM64 wheels.
-  "snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'",
-  # Databricks: lz4 and thrift have no Python 3.15 wheels (lift when lz4 ships cp315), pyarrow none for Windows ARM64.
-  "databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')",
-  "sqlalchemy-bigquery>=1.11; sys_platform != 'win32' or platform_machine != 'ARM64'",
   # `schemagate-mcp login NAME` keeps a saved connection's password in the OS credential store
   "keyring>=24",
 ]
+
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
@@ -38,6 +36,31 @@ classifiers = [
   "Topic :: Database",
 ]
 
+[project.optional-dependencies]
+# The markers keep these from compiling anything: a driver is left out where its wheels are missing, because a
+# compile fails on machines without a C compiler. Snowflake and BigQuery (grpcio, google-crc32c) have no Windows
+# ARM64 wheels; Databricks: lz4 and thrift have no Python 3.15 wheels (lift when lz4 ships cp315), pyarrow none
+# for Windows ARM64. schemagate/ondemand.py refuses the same platforms with the same reasons.
+snowflake = ["snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'"]
+databricks = ["databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')"]
+bigquery = ["sqlalchemy-bigquery>=1.11; sys_platform != 'win32' or platform_machine != 'ARM64'"]
+duckdb = ["duckdb-engine>=0.13"]
+drivers = [
+  "snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'",
+  "databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')",
+  "sqlalchemy-bigquery>=1.11; sys_platform != 'win32' or platform_machine != 'ARM64'",
+  "duckdb-engine>=0.13",
+]
+# the model SDKs, for SCHEMAGATE_MCP_PROVIDER (answer, rerank, semantic_query, deep_answer) and auto-describe
+ai = ["anthropic>=0.40", "openai>=1.40", "google-genai>=1.0"]
+# everything up front, as `schemagate-mcp` installed it up to 1.26.5
+all = [
+  "snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'",
+  "databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')",
+  "sqlalchemy-bigquery>=1.11; sys_platform != 'win32' or platform_machine != 'ARM64'",
+  "duckdb-engine>=0.13",
+  "anthropic>=0.40", "openai>=1.40", "google-genai>=1.0",
+]
 [project.urls]
 Homepage = "https://github.com/ashishsinha1602/schemagate"
 Source = "https://github.com/ashishsinha1602/schemagate"

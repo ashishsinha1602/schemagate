@@ -1,4 +1,5 @@
-"""The MCP server installs the Snowflake, Databricks, BigQuery and DuckDB drivers on first use (drivers.py).
+"""The MCP server installs the Snowflake, Databricks, BigQuery and DuckDB drivers and the model SDKs on first
+use (ondemand.py).
 
 No network here: the installer is stubbed. What is pinned down: nothing happens for any other database or
 when the driver is already there; nothing is installed unless switched on; uv is preferred and found the way
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from schemagate import drivers
+from schemagate import ondemand as drivers
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,6 +30,7 @@ def calls(monkeypatch):
         return state["code"], state["out"]
 
     monkeypatch.setattr(drivers, "_loadable", loadable)
+    monkeypatch.setattr(drivers, "_importable", loadable)
     monkeypatch.setattr(drivers, "_run", run)
     monkeypatch.setattr(drivers, "_refresh_imports", lambda: None)
     return state
@@ -81,7 +83,7 @@ def test_pip_when_there_is_no_uv(calls, monkeypatch):
 def test_no_installer_says_what_to_install(calls, monkeypatch):
     monkeypatch.setattr(drivers.shutil, "which", lambda name: None)
     monkeypatch.setattr(drivers.importlib.util, "find_spec", lambda name: None)
-    with pytest.raises(drivers.DriverInstallError) as e:
+    with pytest.raises(drivers.InstallError) as e:
         drivers.ensure_for_url("duckdb:///x.duckdb", env=ON)
     assert 'schemagate-mcp[duckdb]' in str(e.value)
 
@@ -90,7 +92,7 @@ def test_a_failed_install_says_why_and_what_to_do(calls, tmp_path):
     uv = tmp_path / "uv"
     uv.write_text("")
     calls["code"], calls["out"] = 1, "resolving...\nerror: no wheels for lz4"
-    with pytest.raises(drivers.DriverInstallError) as e:
+    with pytest.raises(drivers.InstallError) as e:
         drivers.ensure_for_url("databricks://token:x@host", env={**ON, "UV": str(uv)})
     msg = str(e.value)
     assert "no wheels for lz4" in msg and 'schemagate-mcp[databricks]' in msg
@@ -100,7 +102,7 @@ def test_installed_but_not_loadable_asks_for_a_restart(calls, tmp_path):
     uv = tmp_path / "uv"
     uv.write_text("")
     calls["makes"] = "something-else"
-    with pytest.raises(drivers.DriverInstallError, match="restart"):
+    with pytest.raises(drivers.InstallError, match="restart"):
         drivers.ensure_for_url("duckdb:///x.duckdb", env={**ON, "UV": str(uv)})
 
 
@@ -121,16 +123,16 @@ def test_installer_output_never_reaches_stdout(monkeypatch):
 
 def test_databricks_on_python_315_says_why(calls, monkeypatch):
     monkeypatch.setattr(drivers.sys, "version_info", (3, 15, 1))
-    with pytest.raises(drivers.DriverInstallError, match="3.15"):
+    with pytest.raises(drivers.InstallError, match="3.15"):
         drivers.ensure_for_url("databricks://token:x@host", env=ON)
     assert calls["runs"] == []
 
 
 def test_the_mcp_server_switches_it_on_and_the_library_does_not(monkeypatch):
     src = (ROOT / "src/schemagate/mcp_server.py").read_text("utf-8")
-    assert 'os.environ.setdefault("SCHEMAGATE_INSTALL_DRIVERS", "1")' in src
+    assert 'os.environ.setdefault("SCHEMAGATE_AUTO_INSTALL", "1")' in src
     for name in ("cli.py", "studio.py", "__init__.py", "introspect.py", "catalog.py"):
-        assert "SCHEMAGATE_INSTALL_DRIVERS" not in (ROOT / "src/schemagate" / name).read_text("utf-8"), name
+        assert "SCHEMAGATE_AUTO_INSTALL" not in (ROOT / "src/schemagate" / name).read_text("utf-8"), name
 
 
 def test_the_list_matches_the_server_packages_extras():
@@ -142,3 +144,61 @@ def test_the_list_matches_the_server_packages_extras():
         assert got == reqs, dialect
     assert sorted(r.split(";")[0].strip() for r in extras["drivers"]) == sorted(
         r for _, reqs in drivers.ON_DEMAND.values() for r in reqs)
+
+
+# --- the model SDKs ------------------------------------------------------------------------------------
+
+
+def test_an_sdk_is_installed_when_switched_on(calls, tmp_path):
+    uv = tmp_path / "uv"
+    uv.write_text("")
+    calls["makes"] = "google.genai"
+    drivers.ensure_sdk("gemini", env={**ON, "UV": str(uv)})
+    (argv,) = calls["runs"]
+    assert "--no-build" in argv and argv[-1] == "google-genai>=1.0"
+
+
+def test_an_sdk_already_there_or_switched_off_is_left_alone(calls):
+    calls["installed"].add("anthropic")
+    drivers.ensure_sdk("anthropic", env=ON)
+    drivers.ensure_sdk("openai", env={})                 # off: the provider's own import error follows
+    drivers.ensure_sdk("oci", env=ON)                    # not one of these
+    assert calls["runs"] == []
+
+
+def test_a_failed_sdk_install_says_what_to_install(calls, tmp_path):
+    uv = tmp_path / "uv"
+    uv.write_text("")
+    calls["code"], calls["out"] = 1, "error: network unreachable"
+    with pytest.raises(drivers.InstallError) as e:
+        drivers.ensure_sdk("openai", env={**ON, "UV": str(uv)})
+    assert "network unreachable" in str(e.value) and 'schemagate-mcp[ai]' in str(e.value)
+
+
+def test_providers_install_their_sdk_only_once_there_is_a_key(monkeypatch):
+    from schemagate.ai import providers
+    asked = []
+    monkeypatch.setattr(drivers, "ensure_sdk", lambda p, env=None: asked.append(p))
+    import importlib
+    monkeypatch.setattr(importlib, "import_module", lambda m: (_ for _ in ()).throw(ImportError(m)))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ImportError, match=r"schemagate\[anthropic\]"):
+        providers.AnthropicProvider(model="m")           # no key: nothing installed, the usual message
+    assert asked == []
+    with pytest.raises(ImportError):
+        providers.OpenAIProvider(model="m", api_key="k")
+    with pytest.raises(ImportError):
+        providers.GeminiProvider(model="m", api_key="k")
+    assert asked == ["openai", "gemini"]
+
+
+def test_the_sdk_list_matches_the_extras():
+    tomllib = pytest.importorskip("tomllib", reason="tomllib is 3.11+")
+    mcp = tomllib.loads((ROOT / "packages/schemagate-mcp/pyproject.toml").read_text("utf-8"))["project"][
+        "optional-dependencies"]
+    core = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["optional-dependencies"]
+    sdk_reqs = [r for _, reqs, _ in drivers.SDKS.values() for r in reqs]
+    assert mcp["ai"] == sdk_reqs
+    for provider, (_, reqs, _) in drivers.SDKS.items():
+        assert core[provider] == reqs, provider
+    assert sorted(mcp["all"]) == sorted(mcp["drivers"] + mcp["ai"])

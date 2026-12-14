@@ -2131,16 +2131,21 @@ def main(argv: Optional[List[str]] = None) -> None:
         os.environ["SCHEMAGATE_CATALOG_CONFIG"] = a.config
     logging.basicConfig(level=os.environ.get("SCHEMAGATE_LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    # The server, not the library, installs a missing Snowflake/Databricks/BigQuery/DuckDB driver on first
-    # use (drivers.py): `schemagate-mcp` no longer downloads them up front. SCHEMAGATE_INSTALL_DRIVERS=0 opts out.
-    os.environ.setdefault("SCHEMAGATE_INSTALL_DRIVERS", "1")
+    # The server, not the library, installs a missing Snowflake/Databricks/BigQuery/DuckDB driver or model SDK
+    # on first use (ondemand.py): `schemagate-mcp` no longer downloads them up front. SCHEMAGATE_AUTO_INSTALL=0
+    # opts out.
+    os.environ.setdefault("SCHEMAGATE_AUTO_INSTALL", "1")
     try:
         _server_class()             # fail before reflecting a database if the extra is missing
     except ImportError as e:
         raise SystemExit(f"schemagate-mcp: {e}") from None
     transport = os.environ.get("SCHEMAGATE_MCP_TRANSPORT", "stdio")
     verifier = _oauth_verifier(transport)       # before reflecting: a bad OAuth setting stops here
-    build_catalog()
+    from .ondemand import InstallError
+    try:
+        build_catalog()
+    except InstallError as e:                   # a driver/SDK missing and not installed: say what to do, no traceback
+        raise SystemExit(f"schemagate-mcp: {e}") from None
     app = create_server()
     _STATE["auth"] = "oauth" if verifier is not None else ("none" if transport != "stdio" else "stdio")
     log.info("schemagate %s serving %d objects over %s", __version__,

@@ -278,8 +278,9 @@ API token to steal. Check one yourself with
 
 ## MCP server in one command
 
-For Claude, VS Code / Copilot, Cursor, LangGraph or any MCP client. `schemagate-mcp` brings every database
-driver and the model SDKs with it; you need [uv](https://docs.astral.sh/uv/getting-started/installation/).
+For Claude, VS Code / Copilot, Cursor, LangGraph or any MCP client. `schemagate-mcp` brings the PostgreSQL,
+MySQL, SQL Server and Oracle drivers, and installs the Snowflake, Databricks, BigQuery and DuckDB drivers and the
+model SDKs the first time it needs one; you need [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
 uvx schemagate-mcp --url demo                                   # bundled 42-table sample, nothing to set up

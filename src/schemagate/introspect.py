@@ -85,8 +85,8 @@ def engine_from_url(url: str, **kwargs):
         from .connect import with_installed_driver
         url = with_installed_driver(url)
         # Snowflake, Databricks, BigQuery and DuckDB: the MCP server installs the driver on first use
-        # (drivers.py). Does nothing for any other database, or when installing is not switched on.
-        from .drivers import ensure_for_url
+        # (ondemand.py). Does nothing for any other database, or when installing is not switched on.
+        from .ondemand import ensure_for_url
         ensure_for_url(url)
     env_args = connect_args_from_env()
     if env_args:

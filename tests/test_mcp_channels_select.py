@@ -20,7 +20,7 @@ def _extras(spec):
 def test_the_one_command_package_installs_the_add_on():
     deps = tomllib.loads((ROOT / "packages/schemagate-mcp/pyproject.toml").read_text("utf-8"))["project"]["dependencies"]
     core = [d for d in deps if d.startswith("schemagate[")]
-    assert len(core) == 1 and {"all", "select"} <= _extras(core[0]), core
+    assert len(core) == 1 and {"mcp", "select"} <= _extras(core[0]), core
 
 
 def test_the_gemini_extension_installs_the_add_on():

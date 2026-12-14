@@ -32,8 +32,10 @@ def _installed(reqs, env):
     return out
 
 
-def _companion():
-    return tomllib.loads((ROOT / "packages/schemagate-mcp/pyproject.toml").read_text("utf-8"))["project"]["dependencies"]
+def _companion(extra=None):
+    """What `schemagate-mcp` installs; with `extra`, what `schemagate-mcp[extra]` installs."""
+    project = tomllib.loads((ROOT / "packages/schemagate-mcp/pyproject.toml").read_text("utf-8"))["project"]
+    return project["dependencies"] + (project["optional-dependencies"][extra] if extra else [])
 
 
 def _core_extra(name):
@@ -46,7 +48,7 @@ COMMON = [("win32", "AMD64"), ("linux", "x86_64"), ("linux", "aarch64"), ("darwi
 
 @pytest.mark.parametrize("system,machine", COMMON)
 def test_python_3_15_does_not_pull_the_databricks_driver(system, machine):
-    got = _installed(_companion(), _env("3.15", system, machine))
+    got = _installed(_companion("all"), _env("3.15", system, machine))
     assert "databricks-sqlalchemy" not in got, "lz4 and thrift have no 3.15 wheels: uvx would have to compile them"
     assert {"pymssql", "duckdb-engine", "snowflake-sqlalchemy", "sqlalchemy-bigquery"} <= got
 
@@ -54,7 +56,7 @@ def test_python_3_15_does_not_pull_the_databricks_driver(system, machine):
 @pytest.mark.parametrize("python", ["3.10", "3.13", "3.14"])
 @pytest.mark.parametrize("system,machine", COMMON)
 def test_every_driver_stays_where_its_wheels_exist(python, system, machine):
-    got = _installed(_companion(), _env(python, system, machine))
+    got = _installed(_companion("all"), _env(python, system, machine))
     assert {"pymssql", "duckdb-engine", "snowflake-sqlalchemy", "databricks-sqlalchemy",
             "sqlalchemy-bigquery", "keyring"} <= got
     for extra in ("all", "databases"):
@@ -64,7 +66,7 @@ def test_every_driver_stays_where_its_wheels_exist(python, system, machine):
 @pytest.mark.parametrize("python", ["3.13", "3.15"])
 def test_windows_arm_leaves_out_the_drivers_with_no_arm_wheels(python):
     env = _env(python, *WIN_ARM)
-    got = _installed(_companion(), env)
+    got = _installed(_companion("all"), env)
     assert not {"snowflake-sqlalchemy", "databricks-sqlalchemy", "sqlalchemy-bigquery"} & got
     assert {"pymssql", "duckdb-engine", "keyring"} <= got
     for extra in ("all", "databases"):
@@ -76,3 +78,15 @@ def test_windows_arm_leaves_out_the_drivers_with_no_arm_wheels(python):
 def test_the_postgres_extra_still_asks_for_the_driver_everywhere():
     # someone who names [postgres] wants it, and gets a clear build error rather than a silent no-driver install
     assert _core_extra("postgres") == ["psycopg[binary]>=3.1"]
+
+
+@pytest.mark.parametrize("python", ["3.10", "3.13", "3.15"])
+@pytest.mark.parametrize("system,machine", COMMON + [WIN_ARM])
+def test_the_default_install_leaves_the_big_drivers_and_sdks_to_first_use(python, system, machine):
+    # 1.26.5: these were 13,800 of the 15,800 files `uvx schemagate-mcp` unpacked before it could answer
+    got = _installed(_companion(), _env(python, system, machine))
+    assert not {"duckdb-engine", "snowflake-sqlalchemy", "databricks-sqlalchemy", "sqlalchemy-bigquery",
+                "anthropic", "openai", "google-genai"} & got
+    assert {"schemagate", "pymssql", "keyring"} <= got
+    core = [r for r in _companion() if r.startswith("schemagate[")]
+    assert len(core) == 1 and {"mcp", "select", "databases"} <= set(core[0].split("[")[1].split("]")[0].split(","))

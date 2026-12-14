@@ -40,6 +40,19 @@ class Provider(Protocol):
     def complete(self, system: str, prompt: str, max_tokens: int = 1024) -> str: ...
 
 
+def _import_sdk(provider: str, module: str, cls: str, have_key: bool) -> Any:
+    """Import a provider's SDK. In the MCP server a missing SDK is installed first (ondemand.py), but only
+    once there is a key to use it with; elsewhere nothing is installed and the error says what to add."""
+    import importlib
+    if have_key:
+        from ..ondemand import ensure_sdk
+        ensure_sdk(provider)            # InstallError (an ImportError) says why, if an install failed
+    try:
+        return importlib.import_module(module)
+    except ImportError as e:
+        raise ImportError(f"pip install 'schemagate[{provider}]' to use {cls}") from e
+
+
 class ProviderError(RuntimeError):
     """A provider call failed. Callers decide whether that is fatal."""
 
@@ -109,12 +122,8 @@ class AnthropicProvider:
         if client is not None:
             self._client = client
             return
-        try:
-            import anthropic
-        except ImportError as e:
-            raise ImportError("pip install 'schemagate[anthropic]' to use "
-                              "AnthropicProvider") from e
         key = api_key or os.environ.get(self.env_var)
+        anthropic = _import_sdk("anthropic", "anthropic", "AnthropicProvider", bool(key))
         if not key:
             raise ValueError(f"no API key: pass api_key= or set {self.env_var}")
         self._client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=max_retries)
@@ -178,12 +187,8 @@ class OpenAIProvider:
         if client is not None:
             self._client = client
             return
-        try:
-            import openai
-        except ImportError as e:
-            raise ImportError("pip install 'schemagate[openai]' to use "
-                              "OpenAIProvider") from e
         key = api_key or os.environ.get(self.env_var)
+        openai = _import_sdk("openai", "openai", "OpenAIProvider", bool(key))
         if not key:
             raise ValueError(f"no API key: pass api_key= or set {self.env_var}")
         self._client = openai.OpenAI(api_key=key, base_url=base_url,
@@ -238,13 +243,9 @@ class GeminiProvider:
         if client is not None:
             self._client = client
             return
-        try:
-            from google import genai
-        except ImportError as e:
-            raise ImportError("pip install 'schemagate[gemini]' to use "
-                              "GeminiProvider") from e
         key = (api_key or os.environ.get(self.env_var)
                or os.environ.get(self.alt_env_var))
+        genai = _import_sdk("gemini", "google.genai", "GeminiProvider", bool(key))
         if not key:
             raise ValueError(
                 f"no API key: pass api_key= or set {self.env_var}")
