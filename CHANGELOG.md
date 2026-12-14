@@ -1,5 +1,83 @@
 # Changelog
 
+## 1.26.5
+
+- **`uvx schemagate-mcp` starts about three times faster the first time.** It used to install every database
+  driver and model SDK up front: 15,800 files, of which the Snowflake, Databricks, BigQuery and DuckDB drivers
+  were 6,700 and the Anthropic, OpenAI and Google SDKs another 7,100. On Windows, unpacking them made the first
+  start take up to a minute, long enough for some MCP clients to give up on the server. Table picking uses none
+  of them. First start with an empty cache, measured on fresh GitHub machines: Windows 33-43 s -> 12-15 s,
+  macOS 3-4 s -> 2 s, Linux 4-7 s -> 2-3 s; download 836-1,230 MB -> 187-288 MB.
+- `schemagate-mcp` now installs the server, the selection add-on, the PostgreSQL, MySQL, SQL Server and Oracle
+  drivers and keyring. The first time the server opens a Snowflake, Databricks, BigQuery or DuckDB database, or
+  is given a key for an Anthropic, OpenAI or Google model, it installs that one driver or SDK into its own
+  environment (with uv when `uvx` started it, otherwise pip; wheels only, nothing is compiled). Later starts
+  find it there. Measured: the DuckDB driver in 2 s, Databricks in 15 s, the Anthropic SDK in 22 s, each once.
+- `SCHEMAGATE_AUTO_INSTALL=0` turns that off; the server then stops with one line saying what to install.
+  `schemagate-mcp[all]` installs everything up front as before (also `[snowflake]`, `[databricks]`,
+  `[bigquery]`, `[duckdb]`, `[drivers]` for those four, `[ai]` for the SDKs). The library itself never installs
+  anything; only the MCP server does.
+
+## 1.26.4
+
+- **`uvx schemagate-mcp` starts on Python 3.15 and on Windows ARM.** uvx runs the server on the newest Python on
+  the machine. On Python 3.15 the Databricks driver needed `lz4` and `thrift`, which have no 3.15 wheels, so uv
+  compiled them; without a C compiler that failed and the MCP client (Claude, Haystack, Gemini) only reported
+  that the server could not start. On Windows ARM64 the install failed outright: `psycopg-binary`, Snowflake,
+  BigQuery and Databricks have no wheels there. Each of those drivers is now left out only where its wheels are
+  missing (Databricks on 3.15 until `lz4` ships 3.15 wheels; Postgres, Snowflake, BigQuery and Databricks on
+  Windows ARM64). Every other machine installs exactly the same drivers as 1.26.3. `schemagate[postgres]` still
+  asks for the Postgres driver everywhere. A test pins which drivers each machine gets.
+- Still compiled, and outside what a marker can fix: Alpine Linux (several drivers, including DuckDB and
+  Snowflake, publish no musl wheels) and Intel Macs (`cryptography` 49+ publishes Apple Silicon wheels only).
+  Use the Docker image there.
+
+## 1.26.3
+
+- **The MCP server now installs the compiled selection add-on everywhere we ship it.** `uvx schemagate-mcp`
+  (and `pip install schemagate-mcp`), the Claude Code, Copilot and Antigravity plugins that run it, the Gemini
+  extension, the Docker image and the OCI one-click stack all install `schemagate-select` on the machines it has
+  wheels for. Before, only `pip install "schemagate[select]"` brought it in. Elsewhere, and with
+  `SCHEMAGATE_SELECT=off`, the server selects exactly as before. The add-on is proprietary: free for individuals;
+  companies get a 30-day evaluation and then need a licence.
+- The Docker image installs its hash-locked requirements with `--no-deps`, so the lock stays complete and
+  schemagate itself is always the copy built from the checkout. A test checks every channel asks for the add-on.
+- No change to the `schemagate` package itself: a plain `pip install schemagate` still does not pull in the add-on.
+
+## 1.26.2
+
+- **The compiled add-on now installs on every common machine.** `pip install "schemagate[select]"` left the
+  add-on out on macOS and on Python 3.14 and 3.15 (the extra installed only schemagate), and failed on Linux ARM,
+  where no wheel existed. `schemagate-select` now has wheels for Python 3.10-3.15 on Windows (x86_64, and ARM64
+  from 3.11), Linux (x86_64 and ARM, glibc and Alpine) and macOS (Apple Silicon and Intel), and the extra asks for
+  it on exactly those machines. It also asks for `schemagate-select>=0.4.5`, the version with the privacy fixes.
+  A test pins the extra to those machines. A plain `pip install schemagate` is unchanged.
+
+## 1.26.1
+
+- **Oracle starts faster.** Schemas that hold nothing your login can read are found with one query instead of
+  three each, and the dictionary is read over one connection. Measured on an Autonomous Database in another
+  region: 71 schemas, 35 tables and views, 68.6 s before and 8.4 s now. The catalog read is identical. An MCP client that
+  gives up after 30 seconds could not connect before.
+
+## 1.26.0
+
+- **Optional compiled selection add-on.** `pip install "schemagate[select]"` adds `schemagate-select`, a
+  compiled add-on that runs on your machine and finishes the table selection: the tables that connect the ones
+  picked, and the joins the database does not declare. It only ever adds tables the caller may see; if it is
+  missing or fails, the selection is the plain one. `SCHEMAGATE_SELECT=off` turns it off. Wheels: Windows
+  x86_64, Linux x86_64 and ARM, Python 3.10-3.13; on other platforms the extra installs nothing.
+- **Nothing changes without it.** A plain `pip install schemagate` does not depend on the add-on, and every
+  route (Python, CLI, MCP, LangChain, LlamaIndex, Pydantic AI) selects exactly as in 1.25.0.
+- **Optional: your own AI model helps pick the tables.** `schemagate setup` asks which AI (OpenAI, Anthropic,
+  Gemini or any OpenAI-style address), your key and the model; on a server, set `SCHEMAGATE_AI_MODEL` and
+  `SCHEMAGATE_AI_KEY`. One short call per question, carrying the question and table and column names, never rows.
+  It only adds tables the model names and the lookup tables their keys point to; it never removes or reorders
+  anything. Not set up, nothing is called. `schemagate setup --off` removes it.
+- `SCHEMAGATE_SELECT=off` also stops the add-on being used for your own model.
+- `SCHEMAGATE_SELECT_URL` and `SCHEMAGATE_SELECT_KEY` point the same hook at a selection service of your own
+  over HTTPS instead.
+
 ## 1.25.0
 
 - **The server now learns from the queries your agent runs, and learning no longer costs a table.** Two changes.

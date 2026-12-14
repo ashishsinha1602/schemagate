@@ -190,6 +190,7 @@ def main(url: str) -> int:
 
         # Built the way a user's is, through bootstrap, so what is certified is what they get.
         cat = Catalog(name="certify").bootstrap(engine, include=[f"{PREFIX}%", f"{PREFIX.upper()}%"])
+        cat.ai = None                                 # this checks the database, not the user's model
         cat.restrict(f"{PREFIX}payroll", ["payroll"])
 
         def selected(question, top_k, principal):

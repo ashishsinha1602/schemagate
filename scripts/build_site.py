@@ -400,10 +400,10 @@ PAPERS = [
                   "current first entry on three and second on one. Those four are submitted and wait for the "
                   "BIRD team's check, so I label them that way throughout. I also report what did not help: "
                   "more reasoning effort, more attempts, and schema pruning on small databases."),
-     "note": ("Since this report was written, the BIRD team has scored both BIRD-CRITIC entries itself "
-              "(63.50 on Flash and 58.49 on PostgreSQL), reproduced the LiveSQLBench-Large agent run (40.21) and "
-              "verified the Effi-SQL entry (91.17 R-VES). As of 2026-12-08 the Effi-SQL entry is listed "
-              "first, and the Mini-Dev and both BIRD-CRITIC entries are listed second.")},
+     "note": ("Since this report was written, the BIRD team has re-scored the LiveSQLBench-Large agent run "
+              "(40.21, listed third), verified the Effi-SQL entry (91.17 R-VES, listed first) and scored a newer "
+              "BIRD-CRITIC agent: 67.00 on Flash (listed first) and 58.77 on Open (listed second overall, first "
+              "on Oracle), listed without the Verified badge. Checked 2026-12-14.")},
     {"slug": "access-controlled-text-to-sql",
      "pdf": "docs/papers/schemagate_access_control.pdf",
      "title": ("Access-Controlled Text-to-SQL Without Showing the Model the Restricted Schema: "

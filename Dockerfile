@@ -22,10 +22,13 @@ COPY src ./src
 # installs it into a derived image.
 # Every dependency by hash (docker/requirements.txt, from scripts/lock_ci.py), then
 # schemagate itself, built here as a wheel and installed with --no-deps, so
-# nothing unreviewed is fetched. The prefix is set through PIP_PREFIX rather
-# than --prefix=/install, which Scorecard's pin check reads as a package name.
+# nothing unreviewed is fetched. The lock is the complete list, so it is installed
+# --no-deps as well: the schemagate-select add-on depends on schemagate, which
+# comes from this checkout a line later, never from PyPI. The prefix is set
+# through PIP_PREFIX rather than --prefix=/install, which Scorecard's pin check
+# reads as a package name.
 RUN export PIP_PREFIX=/install \
- && pip install --no-cache-dir --require-hashes -r requirements.txt \
+ && pip install --no-cache-dir --require-hashes --no-deps -r requirements.txt \
  && pip wheel --no-cache-dir --no-deps -w /wheels . \
  && pip install --no-cache-dir --no-deps /wheels/*.whl
 

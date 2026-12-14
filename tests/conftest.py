@@ -14,6 +14,10 @@ os.environ.setdefault("SCHEMAGATE_AUTO_EMBEDDER", "0")
 # present, and a key in the developer's shell must not turn a test run into
 # forty-two billed API calls. setdefault, so a test can still opt in.
 os.environ.setdefault("SCHEMAGATE_AUTO_DESCRIBE", "0")
+# And a model named in the developer's shell must not be called by the suite.
+os.environ["SCHEMAGATE_AI_MODEL"] = "off"
+# Nor the compiled selection add-on, if the developer has it installed: the suite tests this package alone.
+os.environ["SCHEMAGATE_SELECT"] = "off"
 sys.path.insert(0, os.path.dirname(__file__))
 from schema_fixture import DDL, HINTS
 from schemagate import Catalog

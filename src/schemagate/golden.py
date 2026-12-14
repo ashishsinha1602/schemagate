@@ -226,6 +226,8 @@ def paraphrase(items: Sequence[Golden], provider, batch: int = 20) -> List[Golde
 
 def run(cat, items: Iterable[Golden], top_k: int = 10, principal=None, **select_kw) -> Report:
     results = []
+    if getattr(cat, "ai", None) is not None:          # one call per question, for hundreds of questions
+        select_kw.setdefault("reranker", False)
     for g in items:
         sel = cat.select(g.question, top_k=top_k, principal=principal, **select_kw)
         picked = {d.qname.lower() for d in sel.objects} | {d.name.lower() for d in sel.objects}

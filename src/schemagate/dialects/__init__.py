@@ -31,6 +31,13 @@ NATIVE_TYPE_NAMES: Set[str] = {"databricks", "bigquery"}
 #: cannot tell apart, such as a Databricks streaming table (listed as a plain table). Only relabels:
 #: an object the lists did not return is never added here.
 OBJECT_KINDS: Dict[str, Callable] = {}
+#: dialect name -> callable(engine) -> the schemas holding at least one table or view the login can see.
+#: Lets reflection skip the empty ones without asking each in turn.
+POPULATED_SCHEMAS: Dict[str, Callable] = {}
+#: Dialects reflected over one connection instead of one checkout per query. A checkout from a pooled engine
+#: adds a ping and a rollback, so every dictionary query cost three round trips. Opt-in per dialect: on
+#: PostgreSQL a refused query aborts the transaction, and everything after it on that connection fails too.
+ONE_CONNECTION: Set[str] = {"oracle"}
 
 
 def object_kinds(engine, schema: Optional[str]) -> Dict[str, str]:
@@ -71,6 +78,21 @@ def vendor_maintained(engine) -> Set[str]:
     except Exception:
         # over-inclusive beats a silently missing table
         return set()
+
+
+def populated_schemas(engine) -> Optional[Set[str]]:
+    """Schemas with something to reflect, or ``None`` when that is not known.
+
+    ``None`` and an empty set are different answers: no hook, or a query the login may not run, must leave
+    every schema in. A slow start beats a silently missing table.
+    """
+    hook = POPULATED_SCHEMAS.get(engine.dialect.name)
+    if hook is None:
+        return None
+    try:
+        return set(hook(engine))
+    except Exception:                                    # noqa: BLE001 -- only ever a shortcut
+        return None
 
 
 def vendor_maintained_objects(engine) -> Set[tuple]:

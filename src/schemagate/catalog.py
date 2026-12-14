@@ -552,6 +552,14 @@ class Catalog:
         #: best-ranked objects. 0 turns it off.
         self.join_weight = JOIN_WEIGHT
         self.join_window = JOIN_WINDOW
+        from .service import selector_from_env
+        #: A service that finishes the selection (``schemagate.service``). None, the default,
+        #: means there is none and nothing is sent anywhere.
+        self.selector = selector_from_env()
+        from .own_ai import from_settings
+        #: The user's own model (``schemagate setup``), used by every ``select`` that is not given a
+        #: ``reranker``. None, the default, means there is none and no model is called.
+        self.ai = from_settings()
 
     # ---------------- build ----------------
 
@@ -1540,6 +1548,8 @@ class Catalog:
                expand_inward: int = 0,
                remembered: Optional[Sequence[str]] = None) -> Selection:
         """``reranker`` is any provider with ``.complete(system, prompt)``.
+        Left out, the model from ``schemagate setup`` is used if there is one (``schemagate.own_ai``);
+        ``False`` means no model for this question.
 
         ``lexical_weight`` is the body channel's vote (name and column names,
         summed) against 1.0 for the vector channel, the name channel, the
@@ -1575,6 +1585,8 @@ class Catalog:
         handed the already-filtered list. And a model that fails leaves the
         maths order untouched, so this can only help.
         """
+        own = self.ai if reranker is None else None
+        reranker = None if reranker is False else reranker
         order = self._ordered()
 
         allowed = [q for q in order if self._visible(self._docs[q], principal)]
@@ -1968,6 +1980,21 @@ class Catalog:
                     chosen.append(Scored(d, 0.0, "pinned"))
                     taken.add(q)
 
+        # The user's own model reads the same shortlist, but the list above stays as it is, in its order:
+        # the model adds the tables it says are missing and the ones they join through, nothing else.
+        asked = reranker is not None
+        if own is not None and chosen and len(chosen) < len(allowed):
+            from .own_ai import add_needed
+            more, asked = add_needed(own, question, chosen, [self._docs[q] for q, _ in ranked],
+                                     principal, top_k, rerank_candidates, expand_fks)
+            chosen.extend(more)
+
+        joins: List[str] = []
+        if self.selector is not None and chosen:
+            from .service import refine
+            chosen, joins = refine(self.selector, question, chosen, [self._docs[q] for q in allowed],
+                                   principal, self._ref_visible(principal), ranked, top_k, asked)
+
         # Whether anything at all is withheld from this caller -- a yes/no, never which object.
         restricted = self.restriction_notice and any(
             not self._visible(d, principal) or len(d.visible_columns(principal)) < len(d.columns)
@@ -1980,7 +2007,7 @@ class Catalog:
         return Selection(question=question, hits=chosen,
                          total_objects=len(order), principal=principal,
                          meanings=self._meanings(_matched, {sc.doc.qname for sc in chosen}, principal),
-                         restricted=restricted, rules=rules,
+                         restricted=restricted, rules=rules, joins=joins,
                          ref_visible=self._ref_visible(principal))
 
     def _meanings(self, matched, selected, principal) -> List[str]:

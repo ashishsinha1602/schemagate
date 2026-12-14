@@ -1,6 +1,6 @@
 """A LangGraph text-to-SQL agent that sends the model only the tables each question needs.
 
-    pip install langchain-schemagate langgraph langchain-anthropic tiktoken
+    pip install langchain-schemagate "schemagate[select]" langgraph langchain-anthropic tiktoken
     export ANTHROPIC_API_KEY=...
     python examples/langgraph_sql_agent.py
 

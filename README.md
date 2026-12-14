@@ -34,11 +34,11 @@ Most text-to-SQL prompts carry the whole schema, and on a big database that is m
 
 <sub>Measured, not drawn: `python docs/media/make_token_gif.py` rebuilds it from the seeded 1,201-object fixture, counting with tiktoken's cl100k_base.</sub>
 
-**On LiveSQLBench-Large-v1:** #2 on the Agent board at 40.21% (schemagate + Claude Code agent, Opus 5.5), reproduced by the BIRD team ([leaderboard](https://livesqlbench.ai/), [run files](benchmarks/results/livesqlbench_large_agent/README.md)).
+**On LiveSQLBench-Large-v1:** #3 on the Agent board at 40.21% (schemagate + Claude Code agent, Opus 5.5); the BIRD team re-scored our SQL and got the same result, listed without the Verified badge. A single-call schemagate + Sonnet 5.5 run is listed at 34.58 with the Verified badge (BIRD's own re-run: 35.21) ([leaderboard](https://livesqlbench.ai/), [run files](benchmarks/results/livesqlbench_large_agent/README.md)).
 
 **On BIRD's leaderboard:** 74.34 execution accuracy on the hidden test set, scored by the BIRD team ([leaderboard](https://bird-bench.github.io/)). On BIRD Mini-Dev it scored SQLite 81.0, PostgreSQL 72.6, MySQL 72.4 with Claude Opus 5.5 and one model call per question, #1 in all three on that board; BIRD has since released an updated Mini-Dev (2026-10-28) and lists those results in its legacy table ([run files](benchmarks/results/bird_minidev/README.md)). On the updated Mini-Dev (2026), execution-guided repair with Claude Opus 5.5 is listed #2 at 89.13 (checked 2026-12-08; #1 is at 89.60).
 
-**On BIRD's SQL-fixing and SQL-tuning boards** ([leaderboard](https://bird-critic.github.io/), checked 2026-12-08): #1 on Effi-SQL at 91.17 R-VES, verified by the BIRD team ([run files](benchmarks/results/effi_sql_agent/README.md)), and #2 on BIRD-CRITIC 1.0 Flash at 63.50 ([run files](benchmarks/results/bird_critic_flash_agent/README.md)) and PostgreSQL at 58.49 ([run files](benchmarks/results/bird_critic_pg_agent/README.md)). These are Claude Code agent runs with Claude Opus 5.5 and do not use schemagate's table selection.
+**On BIRD's SQL-fixing and SQL-tuning boards** ([leaderboard](https://bird-critic.github.io/), checked 2026-12-14): #1 on Effi-SQL at 91.17 R-VES, verified by the BIRD team ([run files](benchmarks/results/effi_sql_agent/README.md)). On BIRD-CRITIC 1.0, "schemagate agent v2" (Claude Opus 5.5) is #1 on Flash at 67.00, #2 overall on Open at 58.77 and #1 on Open's Oracle board at 54.08; the BIRD team scored these from our submitted SQL and lists them without the Verified badge (turn the Verified filter off to see them). Our earlier PostgreSQL entry at 58.49 is listed #5 ([run files](benchmarks/results/bird_critic_pg_agent/README.md)). These are Claude Code agent runs and do not use schemagate's table selection.
 
 **Report:** [Let the Model Run the Query: A Short Report on Five BIRD Leaderboards](https://doi.org/10.5281/zenodo.24631044) (DOI [10.5281/zenodo.24631044](https://doi.org/10.5281/zenodo.24631044), [PDF](docs/papers/let_the_model_run_the_query.pdf)) describes that run and our other BIRD-family runs. Results the BIRD team has not yet confirmed are marked self-scored there.
 
@@ -224,11 +224,37 @@ in the prompt text.
 
 ```bash
 pip install schemagate
+schemagate setup        # optional: use your own AI model and key; Enter skips
 ```
 
-That's the whole thing. One dependency (SQLAlchemy), no API key, no model
+The first line is the whole thing. One dependency (SQLAlchemy), no API key, no model
 download. The default embedder is a hashed n-gram vectoriser that runs offline
 and gives byte-identical results on every machine.
+
+**`schemagate setup`** asks which AI, your key and which model.
+Skip it, or never run it, and schemagate works as it always has. After it, your own model helps pick the
+tables everywhere: Python, the CLI, MCP, Studio, LangChain, LangGraph, LlamaIndex and Pydantic AI. OpenAI, Anthropic,
+Gemini, or any OpenAI-style address (Azure, OpenRouter, a local Ollama). No extra package is needed.
+
+It makes one short call per question, billed by your provider. The call carries the question, and the names and
+descriptions (or column names) of up to 20 tables, never rows. The model can add a table, with the lookup tables its
+keys point to. It never removes or reorders anything, and if it fails you get the selection you would have had
+without it. `schemagate setup --off` removes it. On a server, set
+`SCHEMAGATE_AI_MODEL=openai:MODEL` and `SCHEMAGATE_AI_KEY` instead.
+
+**Optional: the compiled selection add-on.** `pip install "schemagate[select]"` also installs
+`schemagate-select`, a compiled add-on that finishes the table selection on your machine: it adds the
+tables that connect the ones picked, and the joins your database does not declare. Nothing is sent anywhere and
+no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the plain
+selection. Wheels exist for Python 3.10-3.15 on Windows (x86_64, and ARM64 from Python 3.11), Linux (x86_64
+and ARM, including Alpine) and macOS (Apple Silicon and Intel).
+A plain `pip install schemagate` does not include it and selects exactly as before.
+`SCHEMAGATE_SELECT=off` turns it off. The MCP server (`uvx schemagate-mcp`) already includes it.
+
+The add-on is proprietary, unlike schemagate itself (Apache-2.0). From `schemagate-select` 0.4.5 it is free for
+individuals; companies and other organisations may evaluate it free for 30 days, after which use by or for an
+organisation needs a paid licence: write to support@schemagate.app. The full terms are in the LICENSE file
+inside the package. schemagate itself, and every integration built on it, stays free and open source.
 
 Extras, all optional:
 
@@ -254,8 +280,9 @@ API token to steal. Check one yourself with
 
 ## MCP server in one command
 
-For Claude, VS Code / Copilot, Cursor, LangGraph or any MCP client. `schemagate-mcp` brings every database
-driver and the model SDKs with it; you need [uv](https://docs.astral.sh/uv/getting-started/installation/).
+For Claude, VS Code / Copilot, Cursor, LangGraph or any MCP client. `schemagate-mcp` brings the PostgreSQL,
+MySQL, SQL Server and Oracle drivers, and installs the Snowflake, Databricks, BigQuery and DuckDB drivers and the
+model SDKs the first time it needs one; you need [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
 uvx schemagate-mcp --url demo                                   # bundled 42-table sample, nothing to set up
@@ -303,7 +330,11 @@ Each app keeps its own MCP list, so install once per app:
 
 **Which model?** The one you are already chatting with. schemagate calls no model: the client's model calls
 `select_schema`, writes the SQL and calls `run_query`, which the gate checks. Switch models in the client and the
-same tools follow.
+same tools follow. Picking the tables, including the compiled add-on, runs on your machine with no model and no
+network connection, so it costs no API calls; the only schema that goes anywhere is the DDL of the picked tables,
+returned to your own client. The one optional
+model is reranking (`SCHEMAGATE_MCP_RERANK=1`, off by default), with the provider and model you choose; it sends
+table names and descriptions, never rows.
 
 If you prefer one URL instead of the fields:
 
@@ -571,7 +602,7 @@ call per question, about 2,100 prompt tokens, no candidates, no voting, no agent
 |---|---|---|---|
 | BIRD dev, all 1,534 questions | Claude Opus 5.5 | **77.12** | hidden test set, scored by BIRD: 72.11 for this setup; 74.34 with 4 training examples per prompt (dev 84.03) |
 | BIRD Mini-Dev, SQLite / PostgreSQL / MySQL | Claude Opus 5.5 | **81.0 / 72.6 / 72.4**, #1 on all three on the pre-update board | next best on that board: 75.6 / 69.0 / 49.2 (BIRD's legacy table since its 2026-10-28 Mini-Dev update) |
-| LiveSQLBench-Large-v1, Agent | Claude Opus 5.5 + Claude Code agent | **40.21**, #2 on the Agent board, reproduced by BIRD | 53.33 (#1); single-call schemagate + Sonnet 5.5: 34.58, re-run by BIRD at 35.21 (Verified) |
+| LiveSQLBench-Large-v1, Agent | Claude Opus 5.5 + Claude Code agent | **40.21**, #3 on the Agent board, re-scored by BIRD | 53.33 (#1); single-call schemagate + Sonnet 5.5: 34.58 listed (Verified), re-run by BIRD at 35.21 |
 | UniQL, Oracle dialect, first try, re-audited 2026-11-12 release | Gemini 3.8 Flash | **63.69** | 49.61 (Claude Sonnet 4.5, scored before the re-audit) |
 | Spider 2.0-lite, the 135 SQLite questions only | Claude Sonnet 5.5 | **71.9** | 57.78 Pass@1 (FlexSQL agent, gpt-oss-120b) |
 | Spider 2.0-lite, the 205 BigQuery questions | Claude Sonnet 5.5 | **45.9** | no BigQuery-only row published |
