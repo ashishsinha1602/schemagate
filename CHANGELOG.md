@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.26.4
+
+- **`uvx schemagate-mcp` starts on Python 3.15 and on Windows ARM.** uvx runs the server on the newest Python on
+  the machine. On Python 3.15 the Databricks driver needed `lz4` and `thrift`, which have no 3.15 wheels, so uv
+  compiled them; without a C compiler that failed and the MCP client (Claude, Haystack, Gemini) only reported
+  that the server could not start. On Windows ARM64 the install failed outright: `psycopg-binary`, Snowflake,
+  BigQuery and Databricks have no wheels there. Each of those drivers is now left out only where its wheels are
+  missing (Databricks on 3.15 until `lz4` ships 3.15 wheels; Postgres, Snowflake, BigQuery and Databricks on
+  Windows ARM64). Every other machine installs exactly the same drivers as 1.26.3. `schemagate[postgres]` still
+  asks for the Postgres driver everywhere. A test pins which drivers each machine gets.
+- Still compiled, and outside what a marker can fix: Alpine Linux (several drivers, including DuckDB and
+  Snowflake, publish no musl wheels) and Intel Macs (`cryptography` 49+ publishes Apple Silicon wheels only).
+  Use the Docker image there.
+
 ## 1.26.3
 
 - **The MCP server now installs the compiled selection add-on everywhere we ship it.** `uvx schemagate-mcp`
