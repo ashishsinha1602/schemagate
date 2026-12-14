@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate"
-version = "1.26.3"
+version = "1.26.4"
 description = "91% fewer schema tokens for text-to-SQL: send the model only the tables the question needs and the caller may read. PostgreSQL, MySQL, SQL Server, Oracle, SQLite; LangChain, LlamaIndex, MCP."
 readme = "README.md"
 license = "Apache-2.0"
@@ -52,8 +52,10 @@ mysql       = ["PyMySQL>=1.1"]
 # every driver in one go, for people who do not want to pick. Kept out of the
 # base install on purpose: `pip install schemagate` stays one dependency, so
 # importing the library cannot fail because of a driver nobody is using.
-databases   = ["oracledb>=2.4", "psycopg[binary]>=3.1", "pyodbc>=5.0",
-               "PyMySQL>=1.1"]
+# psycopg-binary has no Windows ARM64 wheel (and libpq is rarely there to build against), so on that one
+# platform these bundles leave the Postgres driver out instead of failing the whole install.
+databases   = ["oracledb>=2.4", "psycopg[binary]>=3.1; sys_platform != 'win32' or platform_machine != 'ARM64'",
+               "pyodbc>=5.0", "PyMySQL>=1.1"]
 # optional AI cataloguing -- bring your own key; none of this is required
 anthropic   = ["anthropic>=0.40"]
 openai      = ["openai>=1.40"]
@@ -67,8 +69,8 @@ huggingface = ["sentence-transformers>=3.0", "transformers>=4.40", "torch>=2.1"]
 # all of this put together. Adding it would make the default install eight
 # times heavier for a service most users never call, so it stays one word
 # away: `pip install "schemagate[all,oci]"`.
-all         = ["oracledb>=2.4", "psycopg[binary]>=3.1", "pyodbc>=5.0",
-               "PyMySQL>=1.1", "anthropic>=0.40", "openai>=1.40",
+all         = ["oracledb>=2.4", "psycopg[binary]>=3.1; sys_platform != 'win32' or platform_machine != 'ARM64'",
+               "pyodbc>=5.0", "PyMySQL>=1.1", "anthropic>=0.40", "openai>=1.40",
                "google-genai>=1.0", "mcp>=1.2", "sqlglot>=25"]
 # quantum-safe signed audit log (ML-DSA-65, FIPS 204) -- PyCA cryptography, OpenSSL-backed;
 # 48 is the first release where ML-DSA works on every platform

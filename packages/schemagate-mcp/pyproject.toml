@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.26.3"
+version = "1.26.4"
 description = "One-command install of the schemagate MCP server, with every database driver and model SDK."
 readme = "README.md"
 license = "Apache-2.0"
@@ -17,12 +17,16 @@ authors = [{name = "Ashish Sinha"}]
 # package stays one dependency; this is the one-command server install. It adds no code: the
 # `schemagate-mcp` command is the core package's server entry point.
 dependencies = [
-  "schemagate[all,select]==1.26.3",
+  "schemagate[all,select]==1.26.4",
   "pymssql>=2.3",
   "duckdb-engine>=0.13",
-  "snowflake-sqlalchemy>=1.7",
-  "databricks-sqlalchemy>=2.0",
-  "sqlalchemy-bigquery>=1.11",
+  # The markers keep `uvx schemagate-mcp` from compiling anything: a driver is left out where its wheels are missing,
+  # because a compile fails on machines without a C compiler and then the server never starts.
+  # Snowflake and BigQuery (grpcio, google-crc32c) have no Windows ARM64 wheels.
+  "snowflake-sqlalchemy>=1.7; sys_platform != 'win32' or platform_machine != 'ARM64'",
+  # Databricks: lz4 and thrift have no Python 3.15 wheels (lift when lz4 ships cp315), pyarrow none for Windows ARM64.
+  "databricks-sqlalchemy>=2.0; python_version < '3.15' and (sys_platform != 'win32' or platform_machine != 'ARM64')",
+  "sqlalchemy-bigquery>=1.11; sys_platform != 'win32' or platform_machine != 'ARM64'",
   # `schemagate-mcp login NAME` keeps a saved connection's password in the OS credential store
   "keyring>=24",
 ]
