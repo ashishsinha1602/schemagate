@@ -2131,6 +2131,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         os.environ["SCHEMAGATE_CATALOG_CONFIG"] = a.config
     logging.basicConfig(level=os.environ.get("SCHEMAGATE_LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    # The server, not the library, installs a missing Snowflake/Databricks/BigQuery/DuckDB driver on first
+    # use (drivers.py): `schemagate-mcp` no longer downloads them up front. SCHEMAGATE_INSTALL_DRIVERS=0 opts out.
+    os.environ.setdefault("SCHEMAGATE_INSTALL_DRIVERS", "1")
     try:
         _server_class()             # fail before reflecting a database if the extra is missing
     except ImportError as e:
