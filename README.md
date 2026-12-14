@@ -244,8 +244,8 @@ without it. `schemagate setup --off` removes it. On a server, set
 `schemagate-select`, a compiled add-on that finishes the table selection on your machine: it adds the
 tables that connect the ones picked, and the joins your database does not declare. Nothing is sent anywhere and
 no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the plain
-selection. Wheels exist for Windows x86_64 and Linux x86_64, Python 3.10-3.13; on macOS and Python 3.14 the
-extra installs nothing, and on Linux ARM it cannot be installed yet (plain `pip install schemagate` works there).
+selection. Wheels exist for Python 3.10-3.15 on Windows (x86_64, and ARM64 from Python 3.11), Linux (x86_64
+and ARM, including Alpine) and macOS (Apple Silicon and Intel).
 A plain `pip install schemagate` does not include it and selects exactly as before.
 `SCHEMAGATE_SELECT=off` turns it off. For MCP: `uvx --from "schemagate[mcp,select]" schemagate-mcp`.
 

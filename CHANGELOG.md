@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.26.2
+
+- **The compiled add-on now installs on every common machine.** `pip install "schemagate[select]"` left the
+  add-on out on macOS and on Python 3.14 and 3.15 (the extra installed only schemagate), and failed on Linux ARM,
+  where no wheel existed. `schemagate-select` now has wheels for Python 3.10-3.15 on Windows (x86_64, and ARM64
+  from 3.11), Linux (x86_64 and ARM, glibc and Alpine) and macOS (Apple Silicon and Intel), and the extra asks for
+  it on exactly those machines. It also asks for `schemagate-select>=0.4.5`, the version with the privacy fixes.
+  A test pins the extra to those machines. A plain `pip install schemagate` is unchanged.
+
 ## 1.26.1
 
 - **Oracle starts faster.** Schemas that hold nothing your login can read are found with one query instead of
