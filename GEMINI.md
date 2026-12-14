@@ -48,4 +48,4 @@ The extension asks for `SCHEMAGATE_DATABASE_URL` at install time. Enter
 `postgresql+psycopg://user:password@host/db`. Change it later with
 `gemini extensions config schemagate`. The server needs
 [uv](https://docs.astral.sh/uv/) on the PATH; it runs
-`uvx --from "schemagate[mcp,databases,select]==1.26.4" schemagate-mcp`.
+`uvx --from "schemagate[mcp,databases,select]==1.26.5" schemagate-mcp`.

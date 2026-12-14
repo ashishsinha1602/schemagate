@@ -11,6 +11,10 @@ verification script would have refused to run against the current release
 at all.
 
 Three places, all edited by hand, none checked. Now checked.
+
+``HELD`` is the one deliberate exception: a release that must not reach the stack. 1.26.5 changed only how
+the MCP server installs its drivers, and the stack stays on 1.26.4, the version Oracle is evaluating, until
+that evaluation is over. Set it back to None to make the stack follow the package again.
 """
 from __future__ import annotations
 
@@ -24,12 +28,15 @@ STACK = ROOT / "oci" / "stack"
 
 pytestmark = pytest.mark.skipif(not STACK.is_dir(), reason="no oci/stack")
 
+#: the stack's pin, when it is deliberately held on an earlier release (see the module docstring)
+HELD = "1.26.4"
+
 
 def _pyproject_version() -> str:
     m = re.search(r'^version = "([^"]+)"',
                   (ROOT / "pyproject.toml").read_text("utf-8"), re.M)
     assert m, "no version in pyproject.toml"
-    return m.group(1)
+    return HELD or m.group(1)
 
 
 def _variables_tf() -> str:
