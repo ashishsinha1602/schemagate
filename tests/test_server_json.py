@@ -75,7 +75,7 @@ def test_the_companion_package_is_the_same_release_with_the_mcp_extra():
     want = _pyproject_version()
     assert re.search(r'^name = "schemagate-mcp"$', t, re.M)
     assert re.search(r'^version = "%s"$' % re.escape(want), t, re.M), "companion version != package version"
-    assert '"schemagate[all]==%s"' % want in t, "companion must pin schemagate[all] to the same release"
+    assert '"schemagate[all,select]==%s"' % want in t, "companion must pin schemagate[all,select] to the same release"
 
 
 def test_the_companion_package_carries_every_driver_and_the_mcp_extra():

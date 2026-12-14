@@ -2,7 +2,7 @@
   "mcpServers": {
     "schemagate": {
       "command": "uvx",
-      "args": ["--from", "schemagate-mcp==1.26.2", "schemagate-mcp"],
+      "args": ["--from", "schemagate-mcp==1.26.3", "schemagate-mcp"],
       "env": {
         "SCHEMAGATE_DATABASE_URL": "${SCHEMAGATE_DATABASE_URL:-demo}",
         "SCHEMAGATE_MCP_TRANSPORT": "stdio"

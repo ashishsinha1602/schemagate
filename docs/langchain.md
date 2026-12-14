@@ -16,6 +16,11 @@ question needs, from the set this caller may see.
 pip install 'schemagate[langchain]'
 ```
 
+Add `select` (`pip install 'schemagate[langchain,select]'`) for the optional compiled selection add-on: it
+finishes each selection with the tables that connect the ones picked. The retriever, and a LangGraph graph built
+on it, use it with no code change; `SCHEMAGATE_SELECT=off` turns it off. The add-on is proprietary: free for
+individuals, a 30-day evaluation and then a paid licence for companies.
+
 ## Use it like any retriever
 
 ```python

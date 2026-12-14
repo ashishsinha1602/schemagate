@@ -47,7 +47,7 @@ LOCKS = {
     "uniql-oracle-oci": (["oracle", "oci"], ["python-dateutil", "func_timeout", "sqlglot==30.23.0", "oracledb==3.4.2"]),
     "uniql-oracle-gemini": (["oracle", "gemini"], ["python-dateutil", "func_timeout", "sqlglot==30.23.0", "oracledb==3.4.2"]),
     "uniql-oracle-openai": (["oracle"], ["openai>=1.40", "python-dateutil", "func_timeout", "sqlglot==30.23.0", "oracledb==3.4.2"]),
-    "docker":         (["databases", "ai", "mcp"], []),
+    "docker":         (["databases", "ai", "mcp", "select"], []),
     "fuzz":           ([], ["sqlglot>=25"]),     # run_query's parser layer is under test too
     "ruff":           (None, ["ruff==0.16.8"]),
     "markdown":       (None, ["markdown"]),
@@ -79,7 +79,10 @@ def lock(name: str, extras, lines) -> None:
             inputs.append(str(extra))
         # --no-annotate: the "# via" notes would name machine-local temp files
         cmd = ["uv", "pip", "compile", *inputs, "--universal", "--python-version", MIN_PYTHON.get(name, "3.10"),
-               "--generate-hashes", "--no-header", "--no-annotate", "--quiet", "-o", str(out)]
+               "--generate-hashes", "--no-header", "--no-annotate", "--quiet", "-o", str(out),
+               # schemagate itself is always built from this checkout and installed --no-deps; the
+               # schemagate-select add-on depends on it, which would otherwise pin a PyPI copy here
+               "--no-emit-package", "schemagate"]
         # existing pins are kept unless named here: LOCK_UPGRADE="uv requests" moves just those (a security fix)
         for pkg in os.environ.get("LOCK_UPGRADE", "").split():
             cmd += ["--upgrade-package", pkg]

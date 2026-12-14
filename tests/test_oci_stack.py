@@ -198,7 +198,7 @@ def test_the_oci_sdk_is_installed_only_when_something_needs_it():
     ci = _cloud_init()
     extras = ci[ci.index("/opt/pick-extras.sh") : ci.index("- path: /opt/catalog-once.sh")]
     assert 'SCHEMAGATE_CREATE_ADB" = "true"' in extras
-    assert "mcp,oci" in extras and '"$extras,mcp"' in extras
+    assert "mcp,select,oci" in extras and '"$extras,mcp,select"' in extras
 
 
 def test_tenancy_unique_names_are_unique_per_apply_not_per_compartment():

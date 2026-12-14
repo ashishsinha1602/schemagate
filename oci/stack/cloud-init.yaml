@@ -71,9 +71,9 @@ write_files:
       # at your own database with no OCI cataloguing, nothing does, so do not
       # make that boot wait for it.
       if [ "${catalog_provider}" = "oci" ] || [ "$SCHEMAGATE_CREATE_ADB" = "true" ]; then
-        extras="$extras,mcp,oci"
+        extras="$extras,mcp,select,oci"
       else
-        extras="$extras,mcp"
+        extras="$extras,mcp,select"
       fi
       # Pinned by default. An unpinned install means a release published
       # after this stack was downloaded changes what boots, which is how a
