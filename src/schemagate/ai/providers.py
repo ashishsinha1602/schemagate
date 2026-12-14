@@ -43,12 +43,13 @@ class Provider(Protocol):
 def _import_sdk(provider: str, module: str, cls: str, have_key: bool) -> Any:
     """Import a provider's SDK. In the MCP server a missing SDK is installed first (ondemand.py), but only
     once there is a key to use it with; elsewhere nothing is installed and the error says what to add."""
-    import importlib
+    import sys
     if have_key:
         from ..ondemand import ensure_sdk
         ensure_sdk(provider)            # InstallError (an ImportError) says why, if an install failed
     try:
-        return importlib.import_module(module)
+        __import__(module)              # the import statement's own hook, as `import anthropic` used here before
+        return sys.modules[module]
     except ImportError as e:
         raise ImportError(f"pip install 'schemagate[{provider}]' to use {cls}") from e
 

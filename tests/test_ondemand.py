@@ -179,8 +179,15 @@ def test_providers_install_their_sdk_only_once_there_is_a_key(monkeypatch):
     from schemagate.ai import providers
     asked = []
     monkeypatch.setattr(drivers, "ensure_sdk", lambda p, env=None: asked.append(p))
-    import importlib
-    monkeypatch.setattr(importlib, "import_module", lambda m: (_ for _ in ()).throw(ImportError(m)))
+    import builtins
+    real_import = builtins.__import__
+
+    def no_sdks(name, *a, **k):
+        if name.split(".")[0] in ("anthropic", "openai", "google"):
+            raise ImportError(f"simulated: {name} not installed")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", no_sdks)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with pytest.raises(ImportError, match=r"schemagate\[anthropic\]"):
         providers.AnthropicProvider(model="m")           # no key: nothing installed, the usual message
