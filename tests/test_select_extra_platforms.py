@@ -2,11 +2,11 @@
 
 The [select] extra's marker once left macOS out (the add-on was silently missing there) and named Linux ARM before
 any wheel existed for it (the install failed there). This pins the marker to the machines the wheels cover."""
-import tomllib
 from pathlib import Path
 
 import pytest
 
+tomllib = pytest.importorskip("tomllib", reason="tomllib is 3.11+")
 packaging = pytest.importorskip("packaging")
 from packaging.requirements import Requirement  # noqa: E402
 
