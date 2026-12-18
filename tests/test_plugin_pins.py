@@ -73,15 +73,15 @@ def test_the_two_cursor_configs_agree_with_each_other():
 
 
 def test_the_add_to_cursor_link_installs_this_release():
-    """The deeplink carries its config as base64, so a stale version inside it
-    is invisible to every other check in this file and to a reader of the diff.
+    """The link carries its config as base64, so a stale version inside it is
+    invisible to every other check in this file and to a reader of the diff.
     Decode it and look."""
     import base64
     import json as _json
     import re as _re
 
     readme = (ROOT / "README.md").read_text("utf-8")
-    m = _re.search(r"cursor://anysphere\.cursor-deeplink/mcp/install\?name=schemagate&config=([A-Za-z0-9+/=]+)",
+    m = _re.search(r"https://cursor\.com/install-mcp\?name=schemagate&config=([A-Za-z0-9+/=]+)",
                    readme)
     assert m, "the Add to Cursor link is gone from README.md"
 
@@ -93,7 +93,16 @@ def test_the_add_to_cursor_link_installs_this_release():
     assert cfg["env"]["SCHEMAGATE_DATABASE_URL"] == "demo"
 
 
-def test_the_deeplink_needs_no_url_escaping():
+def test_the_install_link_is_a_scheme_github_will_render():
+    """A `cursor://` link is stripped by GitHub's markdown sanitiser and lands
+    as plain text, so the button reads as a button and does nothing. The https
+    form redirects to the same deeplink and survives rendering."""
+    readme = (ROOT / "README.md").read_text("utf-8")
+    assert "https://cursor.com/install-mcp?name=schemagate" in readme
+    assert "cursor://" not in readme, "a raw scheme will not render on GitHub"
+
+
+def test_the_install_link_needs_no_url_escaping():
     """base64 can contain + and /, which change meaning in a query string. If a
     future config produces either, the link must be percent-encoded rather than
     pasted raw."""

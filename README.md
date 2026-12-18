@@ -324,7 +324,7 @@ Each app keeps its own MCP list, so install once per app:
 |---|---|
 | VS Code (Copilot Chat, any model) | the Install button above, or `.vscode/mcp.json` with `"command": "uvx", "args": ["schemagate-mcp"]` |
 | Claude Code | `claude mcp add schemagate -e SCHEMAGATE_DATABASE_URL=demo -- uvx schemagate-mcp` |
-| Cursor | [**Add to Cursor**](cursor://anysphere.cursor-deeplink/mcp/install?name=schemagate&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJzY2hlbWFnYXRlLW1jcD09MS4yNi41Iiwic2NoZW1hZ2F0ZS1tY3AiXSwiZW52Ijp7IlNDSEVNQUdBVEVfREFUQUJBU0VfVVJMIjoiZGVtbyJ9fQ==) &mdash; one click, opens on the sample schema. Or `.cursor/mcp.json`, which this repo ships |
+| Cursor | [**Add to Cursor**](https://cursor.com/install-mcp?name=schemagate&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJzY2hlbWFnYXRlLW1jcD09MS4yNi41Iiwic2NoZW1hZ2F0ZS1tY3AiXSwiZW52Ijp7IlNDSEVNQUdBVEVfREFUQUJBU0VfVVJMIjoiZGVtbyJ9fQ==) &mdash; one click, opens on the sample schema. Or `.cursor/mcp.json`, which this repo ships |
 | Claude Desktop / Windsurf / Zed | add `{"command": "uvx", "args": ["schemagate-mcp"], "env": {"SCHEMAGATE_DATABASE_URL": "..."}}` under `mcpServers` in the app's MCP settings |
 
 **Which model?** The one you are already chatting with. schemagate calls no model: the client's model calls
