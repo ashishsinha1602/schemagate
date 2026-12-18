@@ -54,3 +54,61 @@ def test_the_antigravity_plugin_follows_too():
     server = json.loads((plug / "mcp_config.json").read_text("utf-8"))["mcpServers"]["schemagate"]
     asked = {v["name"] for v in server["variables"]}
     assert server["env"]["SCHEMAGATE_DATABASE_URL"] == "${SCHEMAGATE_DATABASE_URL}" and asked == {"SCHEMAGATE_DATABASE_URL"}
+
+
+def test_the_cursor_configs_pin_this_release():
+    """Two files, two readers: Cursor itself reads `.cursor/mcp.json`, and
+    cursor.directory scans for `.mcp.json` at the repo root. Both drift the
+    way the Copilot and Claude ones did."""
+    for rel in (".cursor/mcp.json", ".mcp.json"):
+        args = _args(ROOT / rel)
+        assert "schemagate-mcp==%s" % _version() in args, rel
+        assert args[-1] == "schemagate-mcp", rel
+
+
+def test_the_two_cursor_configs_agree_with_each_other():
+    """A listing that installs something different from the button is worse
+    than no listing."""
+    assert _args(ROOT / ".cursor" / "mcp.json") == _args(ROOT / ".mcp.json")
+
+
+def test_the_add_to_cursor_link_installs_this_release():
+    """The link carries its config as base64, so a stale version inside it is
+    invisible to every other check in this file and to a reader of the diff.
+    Decode it and look."""
+    import base64
+    import json as _json
+    import re as _re
+
+    readme = (ROOT / "README.md").read_text("utf-8")
+    m = _re.search(r"https://cursor\.com/install-mcp\?name=schemagate&config=([A-Za-z0-9+/=]+)",
+                   readme)
+    assert m, "the Add to Cursor link is gone from README.md"
+
+    cfg = _json.loads(base64.b64decode(m.group(1)))
+    assert "schemagate-mcp==%s" % _version() in cfg["args"], cfg["args"]
+    assert cfg["args"][-1] == "schemagate-mcp"
+    assert cfg["command"] == "uvx"
+    # the button has to work for someone with no database: demo, not a placeholder
+    assert cfg["env"]["SCHEMAGATE_DATABASE_URL"] == "demo"
+
+
+def test_the_install_link_is_a_scheme_github_will_render():
+    """A `cursor://` link is stripped by GitHub's markdown sanitiser and lands
+    as plain text, so the button reads as a button and does nothing. The https
+    form redirects to the same deeplink and survives rendering."""
+    readme = (ROOT / "README.md").read_text("utf-8")
+    assert "https://cursor.com/install-mcp?name=schemagate" in readme
+    assert "cursor://" not in readme, "a raw scheme will not render on GitHub"
+
+
+def test_the_install_link_needs_no_url_escaping():
+    """base64 can contain + and /, which change meaning in a query string. If a
+    future config produces either, the link must be percent-encoded rather than
+    pasted raw."""
+    import re as _re
+
+    readme = (ROOT / "README.md").read_text("utf-8")
+    b64 = _re.search(r"config=([A-Za-z0-9+/=]+)", readme).group(1)
+    assert "+" not in b64 and "/" not in b64, (
+        "the encoded config contains a character that needs escaping in a URL")

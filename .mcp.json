@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "schemagate": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "schemagate-mcp==1.26.5",
+        "schemagate-mcp"
+      ],
+      "env": {
+        "SCHEMAGATE_DATABASE_URL": "demo"
+      }
+    }
+  }
+}
