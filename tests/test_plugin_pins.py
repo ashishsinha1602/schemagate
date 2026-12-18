@@ -56,12 +56,20 @@ def test_the_antigravity_plugin_follows_too():
     assert server["env"]["SCHEMAGATE_DATABASE_URL"] == "${SCHEMAGATE_DATABASE_URL}" and asked == {"SCHEMAGATE_DATABASE_URL"}
 
 
-def test_the_cursor_project_config_pins_this_release():
-    """`.cursor/mcp.json` is read by Cursor and by cursor.directory, so it
-    drifts the same way the Copilot and Claude ones did."""
-    args = _args(ROOT / ".cursor" / "mcp.json")
-    assert "schemagate-mcp==%s" % _version() in args
-    assert args[-1] == "schemagate-mcp"
+def test_the_cursor_configs_pin_this_release():
+    """Two files, two readers: Cursor itself reads `.cursor/mcp.json`, and
+    cursor.directory scans for `.mcp.json` at the repo root. Both drift the
+    way the Copilot and Claude ones did."""
+    for rel in (".cursor/mcp.json", ".mcp.json"):
+        args = _args(ROOT / rel)
+        assert "schemagate-mcp==%s" % _version() in args, rel
+        assert args[-1] == "schemagate-mcp", rel
+
+
+def test_the_two_cursor_configs_agree_with_each_other():
+    """A listing that installs something different from the button is worse
+    than no listing."""
+    assert _args(ROOT / ".cursor" / "mcp.json") == _args(ROOT / ".mcp.json")
 
 
 def test_the_add_to_cursor_link_installs_this_release():
