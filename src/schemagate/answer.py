@@ -215,6 +215,12 @@ _DYNAMIC = re.compile(
 )
 
 
+#: Changing a sequence is a write, though it is spelled as a SELECT.
+_SEQUENCE_WRITE = re.compile(r"\b(?:setval|nextval)\s*\(", re.I)
+#: A plain word in quotes. `"query_to_xml"(` calls the same function as `query_to_xml(`.
+_QUOTED_WORD = re.compile(r'"(\w+)"|`(\w+)`|\[([A-Za-z_]\w*)\]')
+
+
 def check_read_only(sql: str, dialect: str = "") -> str:
     """Return ``sql`` if it is a single read, otherwise raise ``UnsafeSQL``.
 
@@ -252,7 +258,13 @@ def _check_one_reading(s: str, bare: str, scan: str) -> None:
     bad = _FORBIDDEN.search(scan)
     if bad:
         raise UnsafeSQL(f"contains {bad.group(0).upper()}")
-    dyn = _DYNAMIC.search(scan)
+    # U&"query_to_xm\\006c" spells a name in escapes this scan would not recognise.
+    if re.search(r'\bU&"', scan, re.I):
+        raise UnsafeSQL('uses a U&"..." name; write the name itself')
+    named = _QUOTED_WORD.sub(lambda m: m.group(1) or m.group(2) or m.group(3), scan)
+    if _SEQUENCE_WRITE.search(named):
+        raise UnsafeSQL("changes a sequence")
+    dyn = _DYNAMIC.search(named)
     if dyn:
         raise UnsafeSQL(f"calls {dyn.group(0).rstrip('( ').upper()}, which runs text as SQL "
                         "or reaches outside the database")

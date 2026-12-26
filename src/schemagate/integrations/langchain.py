@@ -104,8 +104,10 @@ def optimizer_tools(engine: Any, catalog: Optional[Catalog] = None, principal: O
     def _gate(sql: str) -> str:
         sql = check_read_only(sql, dialect)
         if catalog is not None:
+            from ..mcp_server import connected_database
             from ..scope import check_scope
-            denied = check_scope(catalog, sql, principal, dialect)
+            denied = check_scope(catalog, sql, principal, dialect,
+                                 connected_database(getattr(engine, "url", None)))
             if denied:
                 raise UnsafeSQL(denied)
         return sql
