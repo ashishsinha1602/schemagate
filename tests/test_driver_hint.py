@@ -1,6 +1,6 @@
 """A missing database driver says which extra to install.
 
-`pip install schemagate` is SQLAlchemy only, so the first Oracle connect on a
+`pip install schemagate` was SQLAlchemy only up to 1.26, so the first Oracle connect on a
 fresh install used to end in a long SQLAlchemy traceback whose last line was
 `No module named 'oracledb'`. True, and no help to someone who has just run
 the install line from the README.

@@ -352,7 +352,7 @@ _AUTO_EMBEDDER_ENV = "SCHEMAGATE_AUTO_EMBEDDER"
 def default_embedder() -> Embedder:
     """The best embedder available in this environment, chosen for you.
 
-    `pip install schemagate` stays one dependency and gets the hashed n-gram
+    `pip install schemagate` brings no model and gets the hashed n-gram
     vectoriser: offline, instant, byte-identical on every machine.
 
     But someone who installed `schemagate[huggingface]` has already paid for
@@ -365,8 +365,8 @@ def default_embedder() -> Embedder:
     the hashed embedder is documented to be weak, because it matches
     substrings and "owe us money" shares none with `balance`.
 
-    Not the default in the base install, and deliberately so: it would trade
-    one dependency for torch, and the promise that the same text gives the
+    Not the default in the base install, and deliberately so: it would
+    bring torch, and give up the promise that the same text gives the
     same vector on every machine and every Python version.
     """
     if os.environ.get(_AUTO_EMBEDDER_ENV, "1") == "0":

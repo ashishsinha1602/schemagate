@@ -381,7 +381,7 @@ model writes the SQL from `select_schema` and calls `run_query`, which is what m
 ## Quick start
 
 ```bash
-pip install schemagate            # add an extra for your driver, below
+pip install schemagate            # PostgreSQL, MySQL, SQL Server and Oracle drivers included
 schemagate                        # opens http://127.0.0.1:8770 on the 42-object demo
 ```
 

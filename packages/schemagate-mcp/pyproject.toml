@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate-mcp"
-version = "1.26.5"
+version = "1.27.0"
 description = "One-command install of the schemagate MCP server. Starts fast; installs the Snowflake, Databricks, BigQuery and DuckDB drivers and the model SDKs the first time they are needed."
 readme = "README.md"
 license = "Apache-2.0"
@@ -22,7 +22,7 @@ authors = [{name = "Ashish Sinha"}]
 # model). The server installs one the first time it is needed (schemagate/ondemand.py; SCHEMAGATE_AUTO_INSTALL=0
 # turns that off). The extras below install them up front instead: `schemagate-mcp[all]` is the old package.
 dependencies = [
-  "schemagate[mcp,select,databases]==1.26.5",
+  "schemagate[mcp,select,databases]==1.27.0",
   "pymssql>=2.3",
   # `schemagate-mcp login NAME` keeps a saved connection's password in the OS credential store
   "keyring>=24",
