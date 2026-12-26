@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schemagate"
-version = "1.26.5"
+version = "1.27.0"
 description = "91% fewer schema tokens for text-to-SQL: send the model only the tables the question needs and the caller may read. PostgreSQL, MySQL, SQL Server, Oracle, SQLite; LangChain, LlamaIndex, MCP."
 readme = "README.md"
 license = "Apache-2.0"
@@ -41,7 +41,21 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
   "Typing :: Typed",
 ]
-dependencies = ["SQLAlchemy>=2.0"]
+# One install brings everything a first question needs: the compiled engine (a binary package, its source is not
+# here), the MCP server, and the PostgreSQL, MySQL, SQL Server and Oracle drivers. The extras below with the same
+# contents stay, so an install line written for an older release keeps working.
+dependencies = [
+  "SQLAlchemy>=2.0",
+  "sqlglot>=25",
+  # the MCP library and the compiled drivers only where ready-made packages exist: elsewhere pip would try to build them and the install
+  # would fail, over a driver the person may not need
+  "mcp>=1.2; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))",
+  "oracledb>=2.4; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))",
+  "psycopg[binary]>=3.1; (python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))) and (sys_platform != 'win32' or platform_machine != 'ARM64')",
+  "pyodbc>=5.0; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))",
+  "PyMySQL>=1.1",
+  "schemagate-select>=0.5.4; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))",
+]
 
 [project.optional-dependencies]
 # database drivers -- reflection itself works on any SQLAlchemy dialect
@@ -79,7 +93,7 @@ pq          = ["cryptography>=48"]
 # Linux (x86_64 and ARM, glibc and Alpine/musl) and macOS (Apple Silicon and Intel). Opt-in only: a plain install
 # never pulls it and selects exactly as before. The marker must name exactly the machines that have a wheel: one
 # with no wheel would make the install fail there, a machine left out would silently get no add-on.
-select      = ["schemagate-select>=0.4.5; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))"]
+select      = ["schemagate-select>=0.5.4; python_version < '3.16' and ((sys_platform == 'win32' and (platform_machine == 'AMD64' or (platform_machine == 'ARM64' and python_version >= '3.11'))) or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or platform_machine == 'x86_64')))"]
 # integrations
 mcp         = ["mcp>=1.2", "sqlglot>=25"]  # sqlglot: run_query reads SQL with a parser
 langchain   = ["langchain-core>=0.3"]

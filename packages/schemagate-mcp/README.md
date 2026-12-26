@@ -13,6 +13,10 @@ tables the caller may see. `SCHEMAGATE_SELECT=off` turns it off. It is proprieta
 free for individuals; companies may evaluate it free for 30 days, then need a paid licence: write to
 support@schemagate.app. Where it has no wheel, the server runs exactly as before without it.
 
+`schemagate-mcp --chat --url postgresql+psycopg://reader@host/db` lets the chat write the SQL itself from tables
+measured on your machine, with no AI key (PostgreSQL, MySQL, SQL Server, Oracle). The chat then sees stored values such
+as codes and ranges, and query results.
+
 ```bash
 uvx schemagate-mcp --url demo                              # the bundled sample schema, no database needed
 uvx schemagate-mcp --url postgresql://user@host:5432/db    # or your own database

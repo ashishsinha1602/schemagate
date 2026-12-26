@@ -339,7 +339,7 @@ machine, a server you already run, or a chat window you have open anyway &mdash;
     (SITE / "install" / "index.html").write_text(page(
         "Install schemagate — Docker, pip, or an OCI stack",
         f"Three ways to run schemagate: pip, a Docker image, or a one-click Oracle Cloud "
-        f"stack. Version {v}, Apache-2.0, one dependency, no API key needed to select tables.",
+        f"stack. Version {v}, one install with everything included, no API key needed to select tables.",
         "/install/", body), "utf-8")
 
 

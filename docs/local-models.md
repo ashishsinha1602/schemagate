@@ -7,8 +7,7 @@ model.
 
 ## First, the part that is already local
 
-`pip install schemagate` has one dependency (SQLAlchemy) and downloads no
-model at all. Retrieval — reflection, BM25, the vectors, foreign-key
+`pip install schemagate` downloads no model at all. Retrieval — reflection, BM25, the vectors, foreign-key
 expansion, the inferred joins, the dimension grouping — is offline arithmetic
 and always has been. The built-in `HashingEmbedder` is a hashed n-gram
 vectoriser that gives byte-identical results on every machine, which is why

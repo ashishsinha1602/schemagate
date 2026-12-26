@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.27.0
+
+- **`pip install schemagate` now brings everything.** The MCP server, the PostgreSQL, MySQL, SQL Server and Oracle
+  drivers, and `schemagate-select`, the compiled selection engine, no longer need an extra. The old extras
+  (`[select]`, `[mcp]`, `[databases]`, ...) still work and install the same. Nothing extra is imported until it is used.
+  On a machine without ready-made packages the engine, the MCP library and the compiled drivers are left out, and the install still works.
+- **`schemagate-select` is proprietary, and now part of the default install.** It is free for individuals; companies
+  and other organisations may evaluate it free for 30 days, then need a paid licence (support@schemagate.app).
+  schemagate itself stays Apache-2.0. `pip uninstall schemagate-select` or `SCHEMAGATE_SELECT=off` runs without it.
+  With the engine, a selection can hold more tables than 1.26 returned from a plain install: the ones that connect
+  the tables picked.
+- **New: `schemagate-mcp --chat`.** The chat (Claude, ChatGPT or another MCP client) writes the SQL from tables measured
+  on your machine; no AI key. PostgreSQL, MySQL, SQL Server and Oracle. The chat sees stored values such as codes and
+  ranges, and query results, so it is never on by itself. It does not apply a `--config` file or serve over a network
+  yet, and stops rather than ignore them. Without `--chat` the server works as before.
+
 ## 1.26.5
 
 - **`uvx schemagate-mcp` starts about three times faster the first time.** It used to install every database

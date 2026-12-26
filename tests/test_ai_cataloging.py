@@ -60,7 +60,7 @@ class FakeProvider:
 # --- schemagate must work with no AI at all ------------------------------------
 
 def test_core_import_does_not_pull_in_optional_packages():
-    """`import schemagate` must stay one dependency: SQLAlchemy.
+    """`import schemagate` must load one dependency: SQLAlchemy.
 
     Checked in a fresh interpreter, because this process has already
     imported everything. Nothing optional -- AI providers, MCP, LangChain,

@@ -240,19 +240,27 @@ keys point to. It never removes or reorders anything, and if it fails you get th
 without it. `schemagate setup --off` removes it. On a server, set
 `SCHEMAGATE_AI_MODEL=openai:MODEL` and `SCHEMAGATE_AI_KEY` instead.
 
-**Optional: the compiled selection add-on.** `pip install "schemagate[select]"` also installs
-`schemagate-select`, a compiled add-on that finishes the table selection on your machine: it adds the
-tables that connect the ones picked, and the joins your database does not declare. Nothing is sent anywhere and
-no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the plain
-selection. Wheels exist for Python 3.10-3.15 on Windows (x86_64, and ARM64 from Python 3.11), Linux (x86_64
-and ARM, including Alpine) and macOS (Apple Silicon and Intel).
-A plain `pip install schemagate` does not include it and selects exactly as before.
-`SCHEMAGATE_SELECT=off` turns it off. The MCP server (`uvx schemagate-mcp`) already includes it.
+**One install, everything included.** `pip install schemagate` also brings the MCP server, the PostgreSQL, MySQL, SQL
+Server and Oracle drivers, and `schemagate-select`, a compiled package that finishes the table selection on your
+machine: it adds the tables that connect the ones picked, and the joins your database does not declare. Nothing is sent
+anywhere and no key is needed. It only adds tables the caller may see, never removes one, and if it fails you get the
+plain selection. It exists for Python 3.10-3.15 on Windows (x86_64, and ARM64 from Python 3.11), Linux (x86_64 and ARM,
+including Alpine) and macOS (Apple Silicon and Intel); elsewhere the install leaves it out. `SCHEMAGATE_SELECT=off`
+turns it off. `schemagate[select]` still works and installs the same.
 
-The add-on is proprietary, unlike schemagate itself (Apache-2.0). From `schemagate-select` 0.4.5 it is free for
+To let Claude, ChatGPT or another MCP client write the SQL from tables measured on your machine, with no AI key:
+
+```bash
+schemagate-mcp --chat --url postgresql+psycopg://reader@host/db
+```
+
+The chat then sees stored values such as codes and ranges, and the results of its queries. Leave `--chat` out for the
+server that applies roles and restrictions.
+
+`schemagate-select` is proprietary and closed source, unlike schemagate itself (Apache-2.0). It is free for
 individuals; companies and other organisations may evaluate it free for 30 days, after which use by or for an
 organisation needs a paid licence: write to support@schemagate.app. The full terms are in the LICENSE file
-inside the package. schemagate itself, and every integration built on it, stays free and open source.
+inside the package. To use only the open-source part, remove it: `pip uninstall schemagate-select`.
 
 Extras, all optional:
 
@@ -324,7 +332,7 @@ Each app keeps its own MCP list, so install once per app:
 |---|---|
 | VS Code (Copilot Chat, any model) | the Install button above, or `.vscode/mcp.json` with `"command": "uvx", "args": ["schemagate-mcp"]` |
 | Claude Code | `claude mcp add schemagate -e SCHEMAGATE_DATABASE_URL=demo -- uvx schemagate-mcp` |
-| Cursor | [**Add to Cursor**](https://cursor.com/install-mcp?name=schemagate&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJzY2hlbWFnYXRlLW1jcD09MS4yNi41Iiwic2NoZW1hZ2F0ZS1tY3AiXSwiZW52Ijp7IlNDSEVNQUdBVEVfREFUQUJBU0VfVVJMIjoiZGVtbyJ9fQ==) &mdash; one click, opens on the sample schema. Or `.cursor/mcp.json`, which this repo ships |
+| Cursor | [**Add to Cursor**](https://cursor.com/install-mcp?name=schemagate&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJzY2hlbWFnYXRlLW1jcD09MS4yNy4wIiwic2NoZW1hZ2F0ZS1tY3AiXSwiZW52Ijp7IlNDSEVNQUdBVEVfREFUQUJBU0VfVVJMIjoiZGVtbyJ9fQ==) &mdash; one click, opens on the sample schema. Or `.cursor/mcp.json`, which this repo ships |
 | Claude Desktop / Windsurf / Zed | add `{"command": "uvx", "args": ["schemagate-mcp"], "env": {"SCHEMAGATE_DATABASE_URL": "..."}}` under `mcpServers` in the app's MCP settings |
 
 **Which model?** The one you are already chatting with. schemagate calls no model: the client's model calls
@@ -373,7 +381,7 @@ model writes the SQL from `select_schema` and calls `run_query`, which is what m
 ## Quick start
 
 ```bash
-pip install schemagate            # add an extra for your driver, below
+pip install schemagate            # PostgreSQL, MySQL, SQL Server and Oracle drivers included
 schemagate                        # opens http://127.0.0.1:8770 on the 42-object demo
 ```
 
