@@ -83,6 +83,10 @@ def lock(name: str, extras, lines) -> None:
                # schemagate itself is always built from this checkout and installed --no-deps; the
                # schemagate-select add-on depends on it, which would otherwise pin a PyPI copy here
                "--no-emit-package", "schemagate"]
+        # the add-on asks for schemagate, which is not in the lock, so a plain --require-hashes install stops on it.
+        # CI tests this package alone; only the image, which installs its lock with --no-deps, takes the add-on.
+        if name != "docker":
+            cmd += ["--no-emit-package", "schemagate-select"]
         # existing pins are kept unless named here: LOCK_UPGRADE="uv requests" moves just those (a security fix)
         for pkg in os.environ.get("LOCK_UPGRADE", "").split():
             cmd += ["--upgrade-package", pkg]
