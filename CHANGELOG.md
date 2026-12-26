@@ -5,7 +5,7 @@
 - **`pip install schemagate` now brings everything.** The MCP server, the PostgreSQL, MySQL, SQL Server and Oracle
   drivers, and `schemagate-select`, the compiled selection engine, no longer need an extra. The old extras
   (`[select]`, `[mcp]`, `[databases]`, ...) still work and install the same. Nothing extra is imported until it is used.
-  On a machine without ready-made packages the engine and the compiled drivers are left out, and the install still works.
+  On a machine without ready-made packages the engine, the MCP library and the compiled drivers are left out, and the install still works.
 - **`schemagate-select` is proprietary, and now part of the default install.** It is free for individuals; companies
   and other organisations may evaluate it free for 30 days, then need a paid licence (support@schemagate.app).
   schemagate itself stays Apache-2.0. `pip uninstall schemagate-select` or `SCHEMAGATE_SELECT=off` runs without it.
