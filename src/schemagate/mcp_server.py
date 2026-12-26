@@ -492,6 +492,39 @@ def _dialect_name() -> str:
         return ""
 
 
+def connected_database(url: Any) -> str:
+    """The database (catalog, project) a URL connects to, lower-cased, where SQL can name it in
+    front of ``schema.table``. Empty for engines without that level, or when the URL does not say."""
+    if not url:
+        return ""
+    try:
+        from sqlalchemy.engine import make_url
+        u = make_url(url)
+        name = u.get_dialect().name if isinstance(url, str) else u.get_backend_name()
+    except Exception:                                    # noqa: BLE001 -- no driver installed for it
+        name = str(url).split(":", 1)[0].split("+", 1)[0]
+        try:
+            from sqlalchemy.engine import make_url
+            u = make_url(url)
+        except Exception:                                # noqa: BLE001
+            return ""
+    db: Any = ""
+    if name in ("mssql", "postgresql"):
+        db = u.database
+    elif name == "snowflake":
+        db = (u.database or "").split("/")[0]
+    elif name == "databricks":
+        db = u.query.get("catalog")
+    elif name == "bigquery":
+        db = u.host
+    return db.lower() if isinstance(db, str) else ""
+
+
+def _database_name() -> str:
+    """The database this server is connected to, from its URL alone."""
+    return connected_database(_URL)
+
+
 def _engine():
     """The engine used to run queries, built on first use and kept pooled."""
     global _ENGINE
@@ -577,13 +610,74 @@ def _table_body(sql: str, mode: str = "ansi") -> str:
     return "".join(parts)
 
 
-def _referenced_tables(sql: str, mode: str = "ansi") -> List[str]:
+#: Dialects where a CTE may refer to itself without the word RECURSIVE.
+_SELF_REFERS = {"mssql", "oracle", "snowflake", "sqlite"}
+
+
+def _cte_key(name: str, quoted: bool, dialect: str) -> str:
+    """A CTE name as the database compares it: ``"PG_STATS"`` is not ``pg_stats`` on PostgreSQL."""
+    if dialect in ("mssql", "sqlite", "duckdb", "databricks", "bigquery"):
+        return name.lower()
+    if quoted or dialect in ("mysql", "mariadb"):
+        return name
+    return name.upper() if dialect in ("oracle", "snowflake") else name.lower()
+
+
+def _masked(text: str) -> str:
+    """``text`` with the insides of quoted names made plain, same length, so brackets in them do not count."""
+    return re.sub(r'"[^"]*"|`[^`]*`|\[[^\]]*\]',
+                  lambda m: m.group(0)[0] + re.sub(r"\W", "_", m.group(0)[1:-1]) + m.group(0)[-1], text)
+
+
+def _closing(text: str, start: int) -> int:
+    """Where the bracket group that holds ``start`` closes, or the end of ``text``."""
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            if depth == 0:
+                return i
+            depth -= 1
+    return len(text)
+
+
+def _cte_scopes(body: str, dialect: str) -> List[Tuple[str, int, int]]:
+    """(name, from, to) for each CTE: the stretch of the statement where its name means the CTE.
+
+    That is after its own definition, up to the end of the query the WITH belongs to. Inside its
+    own definition the name is still the real table, unless the CTE is recursive."""
+    masked = _masked(body)
+    out = []
+    recursive_with = [m.start() for m in re.finditer(r"\bwith\s+recursive\b", masked, re.I)]
+    withs = [m.start() for m in re.finditer(r"\bwith\b", masked, re.I)]
+    for m in _CTE.finditer(body):
+        end = _closing(masked, m.end())
+        stop = _closing(masked, end + 1)
+        # the WITH this CTE belongs to: the last one before it that is not closed off in brackets
+        own = next((w for w in reversed(withs) if w <= m.start(1) and _closing(masked, w) >= end), None)
+        inner = masked[m.end():end]
+        refers = own in recursive_with or (dialect in _SELF_REFERS and
+                                           re.search(r"\bunion\b", inner, re.I) is not None)
+        name = m.group(1).strip()
+        key = _cte_key(_unquote(name), name[:1] in '"[`', dialect)
+        if end == len(masked):
+            # The bracket never closes, so this is not how the database reads the text: PostgreSQL's
+            # `#>>` taken for a MySQL comment. The database's own reading is balanced and is checked too.
+            out.append((key, 0, len(masked) + 1))
+            continue
+        out.append((key, m.end() if refers else end, stop))
+    return out
+
+
+def _referenced_tables(sql: str, mode: str = "ansi", dialect: Optional[str] = None) -> List[str]:
     """Base tables the statement reads, with CTE and subquery aliases removed."""
     try:
         body = _table_body(sql, mode)
     except SQLTextError:
         return []
-    ctes = {_unquote(c).lower() for c in _CTE.findall(body)}
+    name_of = _dialect_name() if dialect is None else dialect
+    ctes = _cte_scopes(body, name_of)
     out, seen = [], set()
     for m in _REFERENCED.finditer(body):
         # `EXTRACT(YEAR FROM po.raised_on)`, `SUBSTRING(code FROM 2)`, `TRIM(LEADING '0' FROM code)`: a FROM
@@ -599,13 +693,19 @@ def _referenced_tables(sql: str, mode: str = "ansi") -> List[str]:
         clause = m.group(1)
         # Case-insensitive like _REFERENCED: matched case-sensitively, `students AS T1`
         # read `AS` as the alias and `T1` as a second table, and refused the query.
-        for item in re.findall(_ITEM, clause, re.I):
-            ref = re.match(_REF, item.strip())
+        for hit in re.finditer(_ITEM, clause, re.I):
+            ref = re.match(_REF, hit.group(0).strip())
             if not ref:
                 continue
-            name = ".".join(_unquote(p) for p in re.findall(_PART, ref.group(0)))
-            if not name or name.lower() in ctes or name.lower() in seen:
+            parts = re.findall(_PART, ref.group(0))
+            name = ".".join(_unquote(p) for p in parts)
+            if not name or name.lower() in seen:
                 continue
+            if len(parts) == 1:
+                key = _cte_key(name, parts[0][:1] in '"[`', name_of)
+                at = m.start(1) + hit.start()
+                if any(key == c and lo <= at < hi for c, lo, hi in ctes):
+                    continue
             seen.add(name.lower())
             out.append(name)
     return out
@@ -636,7 +736,8 @@ class _Unparsed(Exception):
 
 
 def _parsed_refs(sql: str, dialect: Optional[str] = None):
-    """(tables, columns, star, whole_rows) as a real SQL parser reads ``sql``, or None without sqlglot.
+    """(tables, columns, star, whole_rows, statements, qualified, renamed) as a real SQL parser
+    reads ``sql``, or None without sqlglot.
 
     ``dialect`` is the SQLAlchemy dialect name the statement will run on. None means this
     server's own connection, which is right for one database and wrong for a process that
@@ -646,6 +747,10 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
     rather than as a qualifier: ``SELECT e FROM t e``, ``row_to_json(e)``, ``e::text``,
     ``to_jsonb(hr.employees)``. PostgreSQL reads each of those as the whole row, every
     column included, without naming one -- so a column rule cannot see it.
+
+    ``qualified`` holds (table, name) for each ``alias.name`` whose alias is a real table:
+    PostgreSQL reads ``s.row_to_json`` as ``row_to_json(s)`` when ``s`` has no such column.
+    ``renamed`` is True when a real table's columns are given new names, ``staff AS x(a, b, c)``.
 
     The pattern-based readers above found three bypasses in a week, each a
     dialect's own way of writing a name (a schema-qualified twin, a shadowed
@@ -660,26 +765,30 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
         from sqlglot import exp
     except ImportError:
         return None
+    name_of = _dialect_name() if dialect is None else dialect
     try:
-        name = _dialect_name() if dialect is None else dialect
-        trees = [t for t in sqlglot.parse(sql, read=_SQLGLOT_DIALECT.get(name))
+        trees = [t for t in sqlglot.parse(sql, read=_SQLGLOT_DIALECT.get(name_of))
                  if t is not None]
     except Exception as e:                               # noqa: BLE001 -- any parse failure
         raise _Unparsed(str(e).splitlines()[0][:160] if str(e) else type(e).__name__) from e
     tables: List[str] = []
     seen = set()
     cols, star, whole_rows = set(), False, set()
+    qualified: set = set()
+    renamed = False
+    # DuckDB: `SELECT #4` and `COLUMNS('sal.*')` return columns without naming them
+    unnamed = tuple(k for k in (getattr(exp, "PositionalColumn", None), getattr(exp, "Columns", None),
+                                getattr(exp, "Summarize", None)) if k)
     for t in trees:
-        ctes = {(c.alias_or_name or "").lower() for c in t.find_all(exp.CTE)}
         # Every name a real table is known by in this statement: its own name and its alias.
         # A CTE is left out: its row is only as wide as its select list, which is checked.
         row_names = set()
         for x in t.find_all(exp.Table):
             if not x.name:
                 continue
-            if not (x.db or x.catalog) and x.name.lower() in ctes:
+            if _is_cte_ref(x, name_of, exp):
                 continue
-            name = ".".join(part for part in (x.catalog, x.db, x.name) if part)
+            name = _table_name(x)
             if name.lower() not in seen:
                 seen.add(name.lower())
                 tables.append(name)
@@ -695,8 +804,94 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
             qualifier = (c.table or "").lower()
             if c.name.lower() in row_names and (not qualifier or qualifier not in row_names):
                 whole_rows.add(".".join(p for p in (qualifier, c.name.lower()) if p))
+            if qualifier:
+                source = _source_of(c, qualifier, name_of, exp)
+                if source is not None:
+                    qualified.add((_table_name(source).lower(), c.name.lower()))
         star = star or any(not isinstance(st.parent, exp.Count) for st in t.find_all(exp.Star))
-    return tables, cols, star, whole_rows, len(trees)
+        star = star or (bool(unnamed) and t.find(*unnamed) is not None)
+        for a in t.find_all(exp.TableAlias):
+            # `(a JOIN b) AS j(x, y)` renames too: a bracket around tables, not around a SELECT
+            node = a.parent
+            while isinstance(node, (exp.Subquery, exp.Paren)):
+                node = node.this
+            if a.args.get("columns") and isinstance(node, exp.Table) and node.name \
+                    and not _is_cte_ref(node, name_of, exp) and not isinstance(node.this, exp.Func):
+                renamed = True
+    return tables, cols, star, whole_rows, len(trees), qualified, renamed
+
+
+def _table_name(x) -> str:
+    """The dotted name of a parsed table. ``db..t`` keeps its gap, so it is not read as ``db.t``."""
+    if x.catalog and not x.db:
+        return "%s..%s" % (x.catalog, x.name)
+    return ".".join(part for part in (x.catalog, x.db, x.name) if part)
+
+
+def _is_cte_ref(x, dialect: str, exp) -> bool:
+    """True when the parsed table ``x`` names a CTE that is in scope where ``x`` stands.
+
+    A CTE's name means the CTE only after its definition and inside the query its WITH belongs to.
+    Anywhere else -- in the CTE's own body, in an outer query -- it is still the real table."""
+    if x.db or x.catalog or not isinstance(x.this, exp.Identifier):
+        return False
+    key = _cte_key(x.name, bool(x.this.args.get("quoted")), dialect)
+
+    def named(cte) -> bool:
+        ident = cte.args["alias"].this if cte.args.get("alias") else None
+        return ident is not None and key == _cte_key(ident.name, bool(ident.args.get("quoted")), dialect)
+
+    inside, node = x, x.parent
+    while node is not None:
+        if isinstance(node, exp.With):
+            for cte in node.expressions:
+                if cte is inside:                        # its own body
+                    if named(cte) and (node.args.get("recursive") or (
+                            dialect in _SELF_REFERS and cte.this.find(exp.Union) is not None)):
+                        return True
+                    break                                # later CTEs are not in scope yet
+                if named(cte):
+                    return True
+            # the query this WITH heads does not add it a second time
+            inside, node = node.parent, node.parent.parent if node.parent is not None else None
+            continue
+        for w in node.args.values():
+            if isinstance(w, exp.With) and any(named(cte) for cte in w.expressions):
+                return True
+        inside, node = node, node.parent
+    return False
+
+
+def _source_of(col, qualifier: str, dialect: str, exp):
+    """The real table ``qualifier`` means for ``col``, looking outwards from the nearest query, or None
+    when it is a CTE, a derived table or a function, whose columns are checked where they are selected."""
+    node = col.parent
+    while node is not None:
+        if isinstance(node, exp.Select):
+            todo = [v for k, v in node.args.items() if k in ("from", "from_", "joins", "laterals")]
+            while todo:
+                v = todo.pop()
+                if isinstance(v, list):
+                    todo.extend(v)
+                    continue
+                if not isinstance(v, exp.Expression):
+                    continue
+                if isinstance(v, exp.Table):
+                    if qualifier in ((v.alias or "").lower(), v.name.lower() if not v.alias else ""):
+                        return None if _is_cte_ref(v, dialect, exp) else v
+                    todo.append(v.args.get("joins"))
+                elif isinstance(v, (exp.From, exp.Join, exp.Paren)):
+                    todo.append(v.this)
+                elif isinstance(v, exp.Subquery):
+                    if (v.alias or "").lower() == qualifier:
+                        return None
+                    if not isinstance(v.this, exp.Query) or isinstance(v.this, (exp.Table, exp.Subquery)):
+                        todo.append(v.this)
+                    todo.append(v.args.get("joins"))
+                elif (v.alias or "").lower() == qualifier:
+                    return None
+        node = node.parent
+    return None
 
 
 #: words before a bracket that make it a list or a group, not a function call
@@ -719,30 +914,48 @@ def _calling(masked: str, pos: int) -> Optional[str]:
             depth += 1
         elif ch == "(":
             if depth == 0:
-                name = re.search(r"([A-Za-z_][\w$#]*(?:\s*\.\s*[A-Za-z_][\w$#]*)*)\s*$", masked[:i])
+                name = re.search(r"(" + _REF + r")\s*$", masked[:i])
                 if not name or name.group(1).lower() in _NOT_A_CALL:
                     return None
-                return name.group(1).lower()
+                return name.group(1).lower()             # quotes kept: `"in"(` is a call, `in (` a list
             depth -= 1
     return None
 
 
+#: A name written with escapes, U&"s\0061lary": the checks would read another name than the database.
+_ESCAPED_NAME = re.compile(r'\bU&"', re.I)
+#: `TABLE staff`, short for `SELECT * FROM staff`. The parser reads it as a column called "table".
+_TABLE_COMMAND = re.compile(r"(?:\(|\b(?:union|except|intersect|all|distinct))\s*TABLE\s+(?:only\s+)?(?:%s)" % _PART, re.I)
+
+
 def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
-                 dialect: Optional[str] = None) -> Optional[str]:
+                 dialect: Optional[str] = None, database: Optional[str] = None) -> Optional[str]:
     """Refuse SQL that reads anything this caller may not see.
 
     The text is read the way the database reads it (`schemagate.sqltext`): where a string or a
     comment starts and ends decides what every pattern check below can see. With the dialect
     unknown, every reading is checked and the first refusal wins -- whichever one the database
     uses has then been checked.
+
+    ``database`` is the connected database's name, the only one that may stand in front of
+    ``schema.table``. None means this server's own connection when ``dialect`` is None too.
     """
     name = _dialect_name() if dialect is None else dialect
+    if database is None and dialect is None:
+        database = _database_name()
     # A property graph reads tables this check would never see named: its labels and properties are not
     # table and column names. Refused by name, before the parser (which may not read the syntax) is asked.
     try:
         if any(re.search(r"\bGRAPH_TABLE\b", _sql_body(sql, mode), re.I) for mode in modes_for(name)):
             return ("not available to this caller: GRAPH_TABLE reads tables through a property graph, "
                     "which this check cannot follow. Write it as a plain SELECT with joins.")
+        for mode in modes_for(name):
+            text = _sql_body(sql, mode)
+            if _ESCAPED_NAME.search(text):
+                return 'not available to this caller: a name written as U&"...". Write the name itself.'
+            if _TABLE_COMMAND.search(text):
+                return ("not available to this caller: TABLE as a query. "
+                        "Write SELECT with the columns select_schema returned.")
     except SQLTextError as e:
         return "not available to this caller: %s. Send one plain SELECT." % e
     # Parsed once: the parser's reading does not depend on which text reading is being checked.
@@ -756,7 +969,7 @@ def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
     try:
         for mode in modes_for(name):
             segments(sql, mode)                      # unreadable text is refused, not guessed at
-            denied = _check_scope_one(cat, sql, who, mode, parsed)
+            denied = _check_scope_one(cat, sql, who, mode, parsed, name, (database or "").lower())
             if denied:
                 return denied
     except SQLTextError as e:
@@ -764,8 +977,12 @@ def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
     return None
 
 
+#: Columns every row has that a catalog does not list. They hold an address or a version, no data.
+_ROW_ADDRESS = {"rowid", "_rowid_", "oid", "ctid", "xmin", "xmax", "cmin", "cmax", "tableoid", "rownum", "ora_rowscn"}
+
+
 def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
-                     mode: str, parsed) -> Optional[str]:
+                     mode: str, parsed, dialect: str = "", database: str = "") -> Optional[str]:
     """`_check_scope` for one reading of the text.
 
     This is the whole point of the library, so it is enforced here and not
@@ -800,21 +1017,26 @@ def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
 
     def resolve(ref: str) -> List[Any]:
         """The visible objects ``ref`` can only mean, or [] if it may name a
-        hidden one. A qualified name must match a visible object exactly
-        (``db.schema.table`` is tried as ``schema.table`` too); it never
-        falls back to its bare table name, which may be another schema's."""
+        hidden one. A qualified name must match a visible object exactly; it
+        never falls back to its bare table name, which may be another schema's.
+        ``db.schema.table`` is ``schema.table`` only when ``db`` is the
+        connected database: in any other it is a table this catalog never read."""
         r = ref.lower()
         if "." in r:
-            parts = r.split(".")
-            for cand in (r, ".".join(parts[-2:])):
-                if cand in vis_q and cand not in hid_q:
-                    return [vis_q[cand]]
+            if r in hid_q:
+                return []
+            if r in vis_q:
+                return [vis_q[r]]
+            first, _, rest = r.partition(".")
+            if database and first == database and rest.count(".") == 1 \
+                    and rest in vis_q and rest not in hid_q:
+                return [vis_q[rest]]
             return []
         if r in hid_bare:
             return []
         return vis_bare.get(r, [])
 
-    refs = _referenced_tables(sql, mode)
+    refs = _referenced_tables(sql, mode, dialect)
     if parsed:
         known = {r.lower() for r in refs}
         refs += [t for t in parsed[0] if t.lower() not in known]
@@ -841,7 +1063,9 @@ def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
         segs = segments(sql, mode)
         # the text with every literal and comment blanked to spaces, positions kept, so brackets
         # inside strings do not count
-        masked = "".join(s.text if s.kind in ("code", "ident") else " " * len(s.text) for s in segs)
+        masked = "".join(s.text if s.kind == "code" else
+                         s.text[0] + re.sub(r"\W", "_", s.text[1:-1]) + s.text[-1] if s.kind == "ident" else
+                         " " * len(s.text) for s in segs)
         for s in segs:
             if s.kind != "string":
                 continue
@@ -894,6 +1118,19 @@ def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
             return ("not available to this caller: %s reads the whole row, including columns "
                     "this caller may not see. Name the columns select_schema returned."
                     % ", ".join(sorted(parsed[3])))
+        if parsed and len(parsed) > 6:
+            # `staff AS x(a, b, c)`: x.c is the withheld column under a name no rule knows.
+            if parsed[6]:
+                return ("not available to this caller: a column list on a table alias renames columns this "
+                        "caller may not see. Use the column names select_schema returned.")
+            # `s.row_to_json` is row_to_json(s) when s has no such column: the whole row again.
+            for table, col in sorted(parsed[5]):
+                for d in resolved.get(table) or resolve(table):
+                    known_cols = {c.name.lower() for c in d.columns}
+                    if col not in known_cols and col not in _ROW_ADDRESS \
+                            and known_cols - {c.name.lower() for c in d.visible_columns(who)}:
+                        return ("not available to this caller: %s is not a column of %s. Call select_schema "
+                                "and use only the columns it returns." % (col, table))
         # Without the parser a whole-row reference cannot be told from a column, so a
         # statement on a table with a withheld column is refused rather than guessed at.
         if parsed is None:

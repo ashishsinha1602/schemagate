@@ -36,12 +36,15 @@ __all__ = ["check_scope"]
 
 
 def check_scope(catalog: Catalog, sql: str, principal: Optional[Principal] = None,
-                dialect: str = "") -> Optional[str]:
+                dialect: str = "", database: str = "") -> Optional[str]:
     """None if ``principal`` may run ``sql`` against ``catalog``, else why not.
 
     ``dialect`` is the SQLAlchemy dialect name (``postgresql``, ``mysql``,
     ``mssql``, ``oracle``, ``sqlite``); empty means the parser's generic SQL.
+    ``database`` is the name of the database the SQL will run in. With it,
+    ``database.schema.table`` is read as ``schema.table``; any other name in
+    front is another database, which this catalog does not describe, and is refused.
     With no principal only unrestricted objects and columns are allowed.
     """
     from .mcp_server import _check_scope
-    return _check_scope(catalog, sql, principal, dialect=dialect or "")
+    return _check_scope(catalog, sql, principal, dialect=dialect or "", database=database or "")

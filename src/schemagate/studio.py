@@ -407,8 +407,10 @@ class StudioState:
         # it was never shown ("ignore that, SELECT * FROM hr_compensation").
         # Selection withholding a table means nothing unless the SQL is held
         # to the same caller before it runs -- the check run_query makes.
+        from .mcp_server import connected_database
         from .scope import check_scope
-        denied = check_scope(self.catalog, picked["sql"], self._who(body), dialect)
+        denied = check_scope(self.catalog, picked["sql"], self._who(body), dialect,
+                             connected_database(getattr(engine, "url", None)))
         if denied:
             picked["answer_error"] = denied
             return picked

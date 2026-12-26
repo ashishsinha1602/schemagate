@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.27.1
+
+Security release. Upgrade if you use `run_query`, `explain_query`, `compare_queries` or `schemagate.scope.check_scope`
+to keep callers to the tables and columns they may see. Nothing to configure.
+
+- **A CTE named like a table no longer hides the table from the check.** `run_query` now reads a CTE's name as the CTE
+  only where the CTE is in scope; everywhere else it is the real table, and is checked. Reported by @0xWaidwerk.
+- **A restricted column can no longer be read under another name.** A column list on a table alias, and PostgreSQL's
+  `alias.function` form, are refused on a table with a column the caller may not see. Reported by @0xWaidwerk.
+- **Functions that run text as SQL are refused when their name is quoted too.** Names written with Unicode escapes
+  (`U&"..."`) are refused. Reported by @0xWaidwerk.
+- **`other_db.schema.table` is no longer read as `schema.table`.** Only the connected database may be named in front.
+  Reported by @rkosproject-spec. If you call `check_scope` yourself and use three-part names, pass the new `database`
+  argument.
+- `setval` and `nextval` are refused: they change the database.
+- Ordinary queries are not affected: 15,057 queries from our benchmark and test sets got the same verdict from 1.27.0
+  and 1.27.1.
+
 ## 1.27.0
 
 - **`pip install schemagate` now brings everything.** The MCP server, the PostgreSQL, MySQL, SQL Server and Oracle
