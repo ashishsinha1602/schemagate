@@ -32,6 +32,11 @@ def _asks(machine, py):
     return _rule().marker.evaluate(env)
 
 
+def test_a_plain_install_brings_the_same_add_on():
+    deps = tomllib.loads(PYPROJECT.read_text("utf-8"))["project"]["dependencies"]
+    assert str(_rule()) in [str(Requirement(d)) for d in deps]
+
+
 def test_the_extra_names_only_the_add_on():
     assert _rule().name == "schemagate-select"
 
@@ -56,4 +61,4 @@ def test_no_add_on_where_no_wheel_exists():
 
 
 def test_the_add_on_version_has_the_privacy_fixes():
-    assert str(_rule().specifier) == ">=0.4.5"
+    assert str(_rule().specifier) == ">=0.5.4"

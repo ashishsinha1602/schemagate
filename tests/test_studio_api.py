@@ -335,9 +335,8 @@ def test_both_spellings_of_the_connect_flag_work():
                     reason="tomllib is 3.11+; the pyproject extras it checks do not vary by interpreter")
 def test_one_install_can_bring_every_driver():
     """"pick the extra that matches your database" is a step people should not
-    have to take to try something. `[all]` exists so one command does it --
-    but not by default, because `import schemagate` must not be able to fail
-    over a driver nobody is using."""
+    have to take to try something. A plain install brings the drivers; none is
+    imported until it is used, so `import schemagate` cannot fail over one."""
     import tomllib
     from pathlib import Path
 
@@ -349,9 +348,9 @@ def test_one_install_can_bring_every_driver():
 
     data = tomllib.loads(pyproject.read_text())["project"]
     extras = data["optional-dependencies"]
-    assert len(data["dependencies"]) == 1, "the base install is one dependency"
 
     for driver in ("oracledb", "psycopg", "pyodbc", "PyMySQL"):
+        assert any(driver in p for p in data["dependencies"]), driver
         assert any(driver in p for p in extras["databases"]), driver
         assert any(driver in p for p in extras["all"]), driver
     # the two that are large enough to ask for by name

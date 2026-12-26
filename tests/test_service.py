@@ -137,7 +137,7 @@ def test_it_cannot_drop_a_pin_or_flood_the_prompt():
 
 
 def test_settings(monkeypatch):
-    assert service.selector_from_env({}) is None
+    assert service.selector_from_env({"SCHEMAGATE_SELECT": "off"}) is None
     for env in ({service.URL_ENV: "https://x"}, {service.KEY_ENV: "k"}):
         with pytest.raises(ValueError, match="both"):
             service.selector_from_env(env)

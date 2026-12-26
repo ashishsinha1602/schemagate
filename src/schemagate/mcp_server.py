@@ -69,6 +69,7 @@ or a person what state the server is in.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import functools
 import inspect
 import json
@@ -2097,6 +2098,49 @@ def _connections_cli(args: List[str]) -> int:
     return 0
 
 
+def _chat_mode() -> int:
+    """``schemagate-mcp --chat``: hand over to the compiled engine's chat server.
+
+    ``--chat`` is the user's consent to stored values reaching the chat, so it is never switched on for them. The
+    engine reads its settings from a folder; each database gets its own, without the password, which goes to the
+    engine in the environment.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from sqlalchemy.engine import make_url
+    if importlib.util.find_spec("schemagate_select") is None:
+        print("schemagate-mcp --chat needs the compiled engine, which has no build for this machine.", file=sys.stderr)
+        return 1
+    if os.environ.get("SCHEMAGATE_CATALOG_CONFIG"):
+        print("schemagate-mcp --chat does not apply a --config file (roles and restrictions) yet. Leave --chat out to "
+              "keep it.", file=sys.stderr)
+        return 1
+    if os.environ.get("SCHEMAGATE_MCP_TRANSPORT", "stdio") != "stdio":
+        print("schemagate-mcp --chat serves one person on their own machine (stdio), not a network address yet.",
+              file=sys.stderr)
+        return 1
+    raw = os.environ.pop("SCHEMAGATE_DATABASE_URL", "")
+    if raw == "demo":
+        print("schemagate-mcp --chat needs a PostgreSQL, MySQL, SQL Server or Oracle database, not 'demo'.", file=sys.stderr)
+        return 1
+    if raw:
+        url = make_url(raw)
+        if url.password is not None:
+            os.environ["SCHEMAGATE_DB_PASSWORD"] = str(url.password)
+        plain = url._replace(password=None).render_as_string(hide_password=False)
+        home = (Path(os.environ.get("SCHEMAGATE_HOME") or Path.home() / ".schemagate") / "chat"
+                / hashlib.sha256(plain.encode()).hexdigest()[:16])
+        # _replace, not set(): SQLAlchemy's set(password=None) leaves the password in place
+        home.mkdir(parents=True, exist_ok=True)
+        (home / "agent.json").write_text(json.dumps({"url": plain, "data": "values", "learning": "on"}), "utf-8")
+        os.environ["SCHEMAGATE_HOME"] = str(home)
+    from importlib.metadata import entry_points
+    (agent,) = entry_points(group="console_scripts", name="schemagate-agent")
+    return agent.load()(["mcp", "--chat"]) or 0
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     """``schemagate-mcp`` and ``python -m schemagate.mcp_server``.
 
@@ -2112,6 +2156,9 @@ def main(argv: Optional[List[str]] = None) -> None:
     ap.add_argument("--url", help="SQLAlchemy database URL, or 'demo' for the bundled sample schema "
                                   "(overrides SCHEMAGATE_DATABASE_URL; keep passwords in that variable instead)")
     ap.add_argument("--config", help="JSON file with restrictions and hints (overrides SCHEMAGATE_CATALOG_CONFIG)")
+    ap.add_argument("--chat", action="store_true",
+                    help="the chat writes the SQL from tables measured on this machine: no AI key. It shows the chat "
+                         "stored values (codes, ranges) and query results. PostgreSQL, MySQL, SQL Server, Oracle")
     ap.add_argument("--version", action="version", version=f"schemagate {__version__}")
     # A registry entry for `python -m schemagate.mcp_server` carries those two words as package arguments,
     # and a uvx-style client appends them to this command instead: `uvx schemagate-mcp -m
@@ -2129,6 +2176,8 @@ def main(argv: Optional[List[str]] = None) -> None:
         os.environ["SCHEMAGATE_DATABASE_URL"] = a.url
     if a.config:
         os.environ["SCHEMAGATE_CATALOG_CONFIG"] = a.config
+    if a.chat:
+        raise SystemExit(_chat_mode())
     logging.basicConfig(level=os.environ.get("SCHEMAGATE_LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     # The server, not the library, installs a missing Snowflake/Databricks/BigQuery/DuckDB driver or model SDK
