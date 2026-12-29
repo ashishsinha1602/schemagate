@@ -20,6 +20,10 @@ FILL_UNKNOWN_TYPES: Dict[str, Callable] = {}
 INTERNAL_SCHEMA: Dict[str, Callable] = {}
 #: dialect name -> callable(engine) -> {(schema, object name)} to leave out
 MAINTAINED_OBJECTS: Dict[str, Callable] = {}
+#: dialect name -> callable(engine) -> {(schema, partition): [(schema, table) it is part of and the login can
+#: read]}. Only for engines that list each partition as a table of its own. Oracle, MySQL, SQL Server and the
+#: warehouses keep partitions out of their table lists, so they need no hook.
+PARTITIONS: Dict[str, Callable] = {}
 #: Dialects whose column types are shown as the dialect itself spells them, not as SQLAlchemy's generic
 #: name. The Databricks dialect reflects TIMESTAMP and STRING into classes whose plain ``str()`` is
 #: ``DATETIME`` and ``VARCHAR`` -- neither is a Databricks type, so a model shown them could write a
@@ -109,6 +113,20 @@ def vendor_maintained_objects(engine) -> Set[tuple]:
         return set(hook(engine))
     except Exception:
         return set()
+
+
+def partitions(engine) -> Dict[tuple, List[tuple]]:
+    """``{(schema, partition): [(schema, table), ...]}``, or ``{}`` -- never raises.
+
+    A failure leaves the partitions listed: a long list beats a silently missing table.
+    """
+    hook = PARTITIONS.get(engine.dialect.name)
+    if hook is None:
+        return {}
+    try:
+        return dict(hook(engine) or {})
+    except Exception:                                    # noqa: BLE001 -- tidying, not a requirement
+        return {}
 
 
 def fill_unknown_types(engine, schema: Optional[str], table: str, columns: List[dict]) -> None:

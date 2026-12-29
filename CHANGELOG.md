@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.27.3
+
+- **A partitioned PostgreSQL table is now one table.** PostgreSQL lists every partition as a table of its own, so a
+  `contacts` table split 1,000 ways took 1,000 places in the catalogue, the graph, the table list and the token counts.
+  Partitions at any depth are now left out and the table they belong to stays, whatever the partitions are called.
+  This covers declared partitions and the older kind made with `INHERITS` and a `CHECK` constraint. A partition is
+  still listed when the login cannot read its table, or when you ask for it with `schemas=` or `include=`.
+- A foreign key to a partitioned table is listed once, not once more for every partition.
+- The whole-schema token count of a partitioned database is lower than before, so its reported saving is too.
+
 ## 1.27.2
 
 Security release. Upgrade if you use `run_query`, `explain_query`, `compare_queries` or `schemagate.scope.check_scope`
