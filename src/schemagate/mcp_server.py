@@ -736,7 +736,7 @@ class _Unparsed(Exception):
 
 
 def _parsed_refs(sql: str, dialect: Optional[str] = None):
-    """(tables, columns, star, whole_rows, statements, qualified, renamed, functions) as a real SQL parser
+    """(tables, columns, star, whole_rows, statements, qualified, renamed, functions, xml) as a real SQL parser
     reads ``sql``, or None without sqlglot.
 
     ``dialect`` is the SQLAlchemy dialect name the statement will run on. None means this
@@ -751,6 +751,8 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
     ``qualified`` holds (table, name) for each ``alias.name`` whose alias is a real table:
     PostgreSQL reads ``s.row_to_json`` as ``row_to_json(s)`` when ``s`` has no such column.
     ``renamed`` is True when a real table's columns are given new names, ``staff AS x(a, b, c)``.
+    ``functions`` holds each function in the place of a table; ``xml`` says, for SQL Server's
+    ``alias.column.nodes('...')`` among them, which table and column it would be read from.
 
     The pattern-based readers above found three bypasses in a week, each a
     dialect's own way of writing a name (a schema-qualified twin, a shadowed
@@ -777,6 +779,7 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
     qualified: set = set()
     renamed = False
     functions: set = set()                               # a function in the place of a table
+    xml: Dict[str, set] = {}
     sources = tuple(k for k in (exp.Table, exp.Lateral, getattr(exp, "TableFromRows", None)) if k)
     # DuckDB: `SELECT #4` and `COLUMNS('sal.*')` return columns without naming them
     unnamed = tuple(k for k in (getattr(exp, "PositionalColumn", None), getattr(exp, "Columns", None),
@@ -785,7 +788,11 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
         # Every name a real table is known by in this statement: its own name and its alias.
         # A CTE is left out: its row is only as wide as its select list, which is checked.
         row_names = set()
-        functions |= {f for f in (_table_function(x, name_of, exp) for x in t.find_all(*sources)) if f}
+        for x in t.find_all(*sources):
+            f = _table_function(x, name_of, exp)
+            if f:
+                functions.add(f)
+                xml.setdefault(f, set()).add(_xml_nodes(x, name_of, exp))
         for x in t.find_all(exp.Table):
             if not x.name:
                 continue
@@ -821,7 +828,7 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
             if a.args.get("columns") and isinstance(node, exp.Table) and node.name \
                     and not _is_cte_ref(node, name_of, exp) and not isinstance(node.this, exp.Func):
                 renamed = True
-    return tables, cols, star, whole_rows, len(trees), qualified, renamed, functions
+    return tables, cols, star, whole_rows, len(trees), qualified, renamed, functions, xml
 
 
 #: Functions that only turn a value they are given into rows. Any other function in the place of a table may
@@ -857,6 +864,44 @@ def _table_function(x, dialect: str, exp) -> Optional[str]:
     elif not isinstance(x, rows) and not isinstance(f, exp.Dot):
         return None
     return f.sql(_SQLGLOT_DIALECT.get(dialect)).split("(", 1)[0].strip()[:60] or "TABLE"
+
+
+def _xml_nodes(x, dialect: str, exp) -> Optional[tuple]:
+    """(tables, column) for SQL Server's ``CROSS APPLY alias.column.nodes('...') t(c)``, else None.
+
+    ``otherdb.dbo.nodes('...') t`` is written almost the same way and calls somebody's function. SQL Server
+    reads the XML method only when ``t`` names exactly one column and ``column`` exists, so both are asked
+    for: the first here, the second by the caller of this, in the catalog. ``column`` may also stand alone,
+    or be the ``c`` of another ``.nodes()``: ``tables`` are the ones it can belong to."""
+    f = x.this
+    if dialect != "mssql" or not isinstance(x, exp.Lateral) or not isinstance(f, exp.Dot):
+        return None
+    alias = x.args.get("alias")
+    if not isinstance(alias, exp.TableAlias) or len(alias.args.get("columns") or []) != 1:
+        return None
+    call, owner = f.expression, f.this
+    if not isinstance(call, exp.Anonymous) or call.name != "nodes" or len(call.expressions) != 1 \
+            or not isinstance(call.expressions[0], exp.Literal) or not call.expressions[0].is_string:
+        return None
+    query = x.find_ancestor(exp.Select)
+    if query is None:
+        return None
+    if isinstance(owner, exp.Identifier):                # `FROM staff CROSS APPLY x.nodes('...') t(c)`
+        near = [t for t in query.find_all(exp.Table) if t.find_ancestor(exp.Select) is query
+                and isinstance(t.this, exp.Identifier) and not _is_cte_ref(t, dialect, exp)]
+        return tuple(_table_name(t) for t in near), owner.name.lower()
+    if not isinstance(owner, exp.Dot) or not isinstance(owner.this, exp.Identifier) \
+            or not isinstance(owner.expression, exp.Identifier):
+        return None
+    name, column = owner.this.name.lower(), owner.expression.name.lower()
+    for other in query.find_all(exp.Lateral):            # `... s.x.nodes('/a') t(c) CROSS APPLY t.c.nodes('b') u(d)`
+        if other is x:
+            break
+        if (other.alias or "").lower() == name and other.find_ancestor(exp.Select) is query:
+            named = [c.name.lower() for c in other.args["alias"].args.get("columns") or []]
+            return _xml_nodes(other, dialect, exp) if named == [column] else None
+    source = _source_of(x, name, dialect, exp)
+    return None if source is None else ((_table_name(source),), column)
 
 
 def _table_name(x) -> str:
@@ -966,6 +1011,30 @@ _ESCAPED_NAME = re.compile(r'\bU&"', re.I)
 _TABLE_COMMAND = re.compile(r"(?:\(|\b(?:union|except|intersect|all|distinct))\s*TABLE\s+(?:only\s+)?(?:%s)" % _PART, re.I)
 
 
+#: A table or column read from inside a string: SQL Server's XQuery `sql:column("s.pay")` (its prefix can be
+#: renamed), Oracle's `fn:collection("oradb:/HR/STAFF")` and `ora:view("STAFF")`.
+_XQUERY_COLUMN = re.compile(r"\bcolumn\s*\(", re.I)
+_XQUERY_TABLE = re.compile(r"\boradb\s*:|\b(?:collection|doc|view)\s*\(", re.I)
+
+
+def _calling_xquery(sql: str) -> bool:
+    return re.search(r"\bXML(?:QUERY|TABLE|EXISTS)\b", sql, re.I) is not None
+
+
+def _reads_own_xml(cat: Catalog, who: Optional[Principal], sources, database: Optional[str]) -> bool:
+    """True when every ``.nodes()`` in ``sources`` is read from an XML column this caller may see."""
+    def holds(table: str, column: str) -> bool:
+        table = table.lower()
+        if database and table.count(".") == 2 and table.startswith(database.lower() + "."):
+            table = table.split(".", 1)[1]
+        docs = [d for d in cat.objects() if table in (d.qname.lower(), (d.name or "").lower())]
+        return len(docs) == 1 and cat._visible(docs[0], who) and any(
+            c.name.lower() == column and str(c.type or "").lower().startswith("xml")
+            for c in docs[0].visible_columns(who))
+
+    return bool(sources) and all(s is not None and any(holds(t, s[1]) for t in s[0]) for s in sources)
+
+
 def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
                  dialect: Optional[str] = None, database: Optional[str] = None) -> Optional[str]:
     """Refuse SQL that reads anything this caller may not see.
@@ -1005,8 +1074,10 @@ def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
     if parsed is not None and len(parsed) > 4 and parsed[4] > 1:
         return "not available to this caller: more than one statement. Send one SELECT."
     if parsed is not None and len(parsed) > 7 and parsed[7]:
-        return ("not available to this caller: %s in the place of a table. Call select_schema and use "
-                "only the objects it returns." % ", ".join(sorted(parsed[7])))
+        refused = [f for f in parsed[7] if not _reads_own_xml(cat, who, parsed[8].get(f), database)]
+        if refused:
+            return ("not available to this caller: %s in the place of a table. Call select_schema and use "
+                    "only the objects it returns." % ", ".join(sorted(refused)))
     try:
         for mode in modes_for(name):
             segments(sql, mode)                      # unreadable text is refused, not guessed at
@@ -1077,6 +1148,11 @@ def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
             return []
         return vis_bare.get(r, [])
 
+    if dialect in ("oracle", "") and any(
+            s.kind == "string" and _XQUERY_TABLE.search(string_contents(s.text)) and _calling_xquery(sql)
+            for s in segments(sql, mode)):
+        return ("not available to this caller: an XQuery that reads tables from inside a string, "
+                "which this check cannot follow. Write it as a plain SELECT.")
     refs = _referenced_tables(sql, mode, dialect)
     if parsed:
         known = {r.lower() for r in refs}
@@ -1146,6 +1222,10 @@ def _check_scope_one(cat: Catalog, sql: str, who: Optional[Principal],
         vis = {c.name.lower() for c in d.visible_columns(who)}
         withheld |= {c.name.lower() for c in d.columns} - vis
     if withheld:
+        if dialect in ("mssql", "") and any(
+                s.kind == "string" and _XQUERY_COLUMN.search(string_contents(s.text)) for s in segments(sql, mode)):
+            return ("not available to this caller: sql:column() inside an XQuery, on a table with columns this "
+                    "caller may not see. Name the columns select_schema returned.")
         named = sorted(idents & withheld)
         if named:
             return ("not available to this caller: column %s. Call select_schema and "
