@@ -736,7 +736,7 @@ class _Unparsed(Exception):
 
 
 def _parsed_refs(sql: str, dialect: Optional[str] = None):
-    """(tables, columns, star, whole_rows, statements, qualified, renamed) as a real SQL parser
+    """(tables, columns, star, whole_rows, statements, qualified, renamed, functions) as a real SQL parser
     reads ``sql``, or None without sqlglot.
 
     ``dialect`` is the SQLAlchemy dialect name the statement will run on. None means this
@@ -776,6 +776,8 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
     cols, star, whole_rows = set(), False, set()
     qualified: set = set()
     renamed = False
+    functions: set = set()                               # a function in the place of a table
+    sources = tuple(k for k in (exp.Table, exp.Lateral, getattr(exp, "TableFromRows", None)) if k)
     # DuckDB: `SELECT #4` and `COLUMNS('sal.*')` return columns without naming them
     unnamed = tuple(k for k in (getattr(exp, "PositionalColumn", None), getattr(exp, "Columns", None),
                                 getattr(exp, "Summarize", None)) if k)
@@ -783,6 +785,7 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
         # Every name a real table is known by in this statement: its own name and its alias.
         # A CTE is left out: its row is only as wide as its select list, which is checked.
         row_names = set()
+        functions |= {f for f in (_table_function(x, name_of, exp) for x in t.find_all(*sources)) if f}
         for x in t.find_all(exp.Table):
             if not x.name:
                 continue
@@ -818,7 +821,42 @@ def _parsed_refs(sql: str, dialect: Optional[str] = None):
             if a.args.get("columns") and isinstance(node, exp.Table) and node.name \
                     and not _is_cte_ref(node, name_of, exp) and not isinstance(node.this, exp.Func):
                 renamed = True
-    return tables, cols, star, whole_rows, len(trees), qualified, renamed
+    return tables, cols, star, whole_rows, len(trees), qualified, renamed, functions
+
+
+#: Functions that only turn a value they are given into rows. Any other function in the place of a table may
+#: read a table, a file or a query's text, and says nowhere which: refused, bracket around it or not.
+_ROWS_FROM_VALUES = {
+    "unnest", "generate_series", "generate_subscripts", "generate_date_array", "generate_timestamp_array", "generate_array",
+    "flatten", "explode", "explode_outer", "posexplode", "posexplode_outer", "inline", "inline_outer", "stack", "generator",
+    "split_to_table", "strtok_split_to_table", "string_split", "string_to_table", "regexp_split_to_table", "regexp_matches",
+    "json_table", "xmltable", "openjson", "json_each", "json_each_text", "jsonb_each", "jsonb_each_text", "json_tree",
+    "json_array_elements", "json_array_elements_text", "jsonb_array_elements", "jsonb_array_elements_text", "json_object_keys",
+    "jsonb_object_keys", "json_to_record", "jsonb_to_record", "json_to_recordset", "jsonb_to_recordset", "jsonb_path_query",
+    "range", "sequence", "values", "table"}
+
+
+def _table_function(x, dialect: str, exp) -> Optional[str]:
+    """The function standing where a table would, when it is not one of `_ROWS_FROM_VALUES`; None for a plain table."""
+    rows = tuple(k for k in (getattr(exp, "TableFromRows", None),) if k)
+    f = x.this
+    if isinstance(x, exp.Lateral) and not isinstance(f, (exp.Func, exp.Dot)):
+        return None                                      # LATERAL (SELECT ...): its tables are checked by name
+    if isinstance(x, exp.Table) and not isinstance(f, (exp.Func, exp.Dot)):
+        return None
+    while isinstance(f, exp.Anonymous) and f.name.lower() == "table" and len(f.expressions) == 1:
+        f = f.expressions[0]                             # TABLE(f(...))
+    if isinstance(f, (exp.Subquery, exp.Select, exp.Union)):
+        return None
+    if isinstance(f, exp.Func):
+        schema = x.args.get("db") if isinstance(x, exp.Table) else None
+        names = {f.name.lower()} if isinstance(f, exp.Anonymous) else {n.lower() for n in type(f).sql_names()} | {
+            f.sql(_SQLGLOT_DIALECT.get(dialect)).split("(", 1)[0].strip().lower()}
+        if not schema and (names & _ROWS_FROM_VALUES or isinstance(f, (exp.Explode, exp.GenerateSeries))):
+            return None
+    elif not isinstance(x, rows) and not isinstance(f, exp.Dot):
+        return None
+    return f.sql(_SQLGLOT_DIALECT.get(dialect)).split("(", 1)[0].strip()[:60] or "TABLE"
 
 
 def _table_name(x) -> str:
@@ -966,6 +1004,9 @@ def _check_scope(cat: Catalog, sql: str, who: Optional[Principal],
                 "which tables and columns it reads (%s). Write it as a plain SELECT." % e)
     if parsed is not None and len(parsed) > 4 and parsed[4] > 1:
         return "not available to this caller: more than one statement. Send one SELECT."
+    if parsed is not None and len(parsed) > 7 and parsed[7]:
+        return ("not available to this caller: %s in the place of a table. Call select_schema and use "
+                "only the objects it returns." % ", ".join(sorted(parsed[7])))
     try:
         for mode in modes_for(name):
             segments(sql, mode)                      # unreadable text is refused, not guessed at
