@@ -35,6 +35,15 @@ All tools only read. Anything that writes or deletes is refused.
 - `compare_queries`: do two SELECTs return the same rows, and which is faster.
 - `optimize_query`: a faster SELECT proven to return the same rows.
 
+## Who writes the answers
+
+The Claude you are using writes the SQL and the answers. schemagate only selects
+tables and runs the query. The one exception is `optimize_query`: another AI model
+writes the candidate rewrites. That model is Anthropic's Claude, run by schemagate
+(Xdott, Inc.) on its own Anthropic account, or the provider your workspace chose
+with its own API key (Anthropic, OpenAI or Google Gemini). The query and the
+definitions of the tables it reads are sent to that model.
+
 ## Privacy and support
 
 - Privacy policy: https://schemagate.app/privacy
