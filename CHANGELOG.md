@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.27.2
+
+Security release. Upgrade if you use `run_query`, `explain_query`, `compare_queries` or `schemagate.scope.check_scope`
+to keep callers to the tables and columns they may see. Nothing to configure.
+
+- **A function in the place of a table is refused wherever it stands**, unless it only turns a value it is given into
+  rows (`UNNEST`, `FLATTEN`, `STRING_SPLIT`, `OPENJSON` and the like). Before, some ways of writing one were not seen.
+- **A table or column named inside the text of an XQuery or an Oracle URI type is refused** when the check cannot tell
+  what it reads (SQL Server, Oracle).
+- SQL Server's `column.nodes('...')` still works on an XML column the caller may see.
+- Tested against running Oracle and SQL Server (Azure SQL Edge) databases. Ordinary queries are not affected: about
+  10,960 benchmark queries, in each of five SQL dialects, got the same verdict from 1.27.1 and 1.27.2.
+
 ## 1.27.1
 
 Security release. Upgrade if you use `run_query`, `explain_query`, `compare_queries` or `schemagate.scope.check_scope`

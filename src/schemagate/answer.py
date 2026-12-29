@@ -203,7 +203,8 @@ _DYNAMIC = re.compile(
     r"dblink\w*|ts_stat|ts_rewrite|"
     r"pg_read_file|pg_read_binary_file|pg_ls_dir|pg_stat_file|lo_import|lo_export|set_config|"
     # Oracle: DBMS_XMLGEN.GETXML('SELECT ...'), DBMS_SQL, UTL_HTTP and the rest
-    r"dbms_\w+|utl_\w+|httpuritype|"
+    # DBURITYPE('/HR/STAFF').getXML() reads the table its text names
+    r"dbms_\w+|utl_\w+|httpuritype|(?:x?db)?uritype|urifactory|"
     # SQL Server
     r"openquery|openrowset|opendatasource|sp_executesql|xp_\w+|"
     # MySQL, SQLite
