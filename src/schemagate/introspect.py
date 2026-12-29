@@ -537,7 +537,7 @@ def _reflect_with(engine, insp, include, exclude, schemas, include_views, sample
             # reflection here.
             _sample_conn = None
 
-    from .dialects import vendor_maintained_objects
+    from .dialects import partitions, vendor_maintained_objects
     # Excluding whole schemas is not enough: an extension installed into a
     # user schema leaves its own tables sitting there among the user's. PostGIS
     # puts spatial_ref_sys -- 8,500 rows of map projections -- into public.
@@ -549,7 +549,13 @@ def _reflect_with(engine, insp, include, exclude, schemas, include_views, sample
     # to avoid. Only asked for when there is something to match: a dialect
     # with no hook returns an empty set without connecting, and this keeps
     # the reflection path for those engines exactly as it was.
-    default_schema = insp.default_schema_name if maintained_objects else None
+    parents = partitions(engine)
+    default_schema = insp.default_schema_name if maintained_objects or parents else None
+    # A partition is part of its table, not a table. It is left out when the table it belongs to is within what
+    # was asked for; asking only for a partition, by schema or by include=, still gets it.
+    wanted = {s or default_schema for s in schemas}
+    hidden_partitions = {child for child, tables in parents.items()
+                         if any(s in wanted and _match(t, include) for s, t in tables)}
     spell = _sql_spelling(engine)
     from .dialects import NATIVE_TYPE_NAMES
     native = engine.dialect if engine.dialect.name in NATIVE_TYPE_NAMES else None
@@ -588,6 +594,8 @@ def _reflect_with(engine, insp, include, exclude, schemas, include_views, sample
                 continue
             seen.add((schema, name))
             if (schema or default_schema, name) in maintained_objects:
+                continue
+            if (schema or default_schema, name) in hidden_partitions:
                 continue
             if not _match(name, include) or (exclude and _match(name, exclude)):
                 continue
@@ -668,7 +676,10 @@ def _reflect_with(engine, insp, include, exclude, schemas, include_views, sample
                                          ref_table=f.get("referred_table") or "",
                                          ref_columns=list(f.get("referred_columns") or []),
                                          ref_sql_name=spell(f.get("referred_table")))
-                              for f in raw_fks if f.get("referred_table")],
+                              for f in raw_fks if f.get("referred_table")
+                              # PostgreSQL records a key to a partitioned table once more per partition
+                              and (f.get("referred_schema") or schema or default_schema,
+                                   f["referred_table"]) not in hidden_partitions],
             )
             for key, value in (("sql_name", spell(name)), ("sql_schema", spell(schema))):
                 if value:

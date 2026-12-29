@@ -30,7 +30,7 @@ from typing import Any, Dict, List, MutableMapping, Optional, Set
 from weakref import WeakKeyDictionary
 
 from . import (FILL_UNKNOWN_TYPES, INTERNAL_SCHEMA, MAINTAINED_OBJECTS,
-               MAINTAINED_SCHEMAS)
+               MAINTAINED_SCHEMAS, PARTITIONS)
 
 #: Schemas the server itself owns. Deliberately short: anything an extension
 #: brings is found through pg_depend below rather than pattern-matched, and
@@ -90,6 +90,60 @@ def maintained_objects(engine) -> Set[tuple]:
                AND c.relkind IN ('r', 'v', 'm', 'p', 'f')
         """).fetchall()
     return {(r[0], r[1]) for r in rows}
+
+
+#: Every (partition, ancestor) pair, at any depth, where the login can read the ancestor.
+#:
+#: Two kinds of partition. Declared ones (PostgreSQL 10+) say so in ``relispartition``. The older kind is a
+#: child made with INHERITS, and inheritance is also used for tables that really are different things, so a
+#: child counts only when it has a CHECK constraint, one parent, and no column its parent lacks.
+#:
+#: A partition whose ancestors the login cannot read gets no row and stays listed: it is the only way that
+#: login has to the data. No percent sign, for the reason given at ``_TYPES_SQL``.
+_PARTITIONS_SQL = """
+    WITH RECURSIVE link AS (
+        SELECT i.inhrelid AS child, i.inhparent AS parent
+          FROM pg_inherits i
+          JOIN pg_class c ON c.oid = i.inhrelid
+         WHERE c.relkind IN ('r', 'p', 'f')
+           AND (__DECLARED__
+                OR (EXISTS (SELECT 1 FROM pg_constraint k
+                             WHERE k.conrelid = c.oid AND k.contype = 'c')
+                    AND (SELECT count(*) FROM pg_inherits o WHERE o.inhrelid = c.oid) = 1
+                    AND NOT EXISTS (
+                        SELECT 1 FROM pg_attribute a
+                         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                           AND NOT EXISTS (SELECT 1 FROM pg_attribute b
+                                            WHERE b.attrelid = i.inhparent AND b.attname = a.attname
+                                              AND b.attnum > 0 AND NOT b.attisdropped))))
+    ), up AS (
+        SELECT child, parent FROM link
+        UNION
+        SELECT u.child, l.parent FROM up u JOIN link l ON l.child = u.parent
+    )
+    SELECT cn.nspname, c.relname, pn.nspname, p.relname
+      FROM up
+      JOIN pg_class     c  ON c.oid  = up.child
+      JOIN pg_namespace cn ON cn.oid = c.relnamespace
+      JOIN pg_class     p  ON p.oid  = up.parent
+      JOIN pg_namespace pn ON pn.oid = p.relnamespace
+     WHERE has_schema_privilege(pn.oid, 'USAGE')
+       AND (has_table_privilege(p.oid, 'SELECT') OR has_any_column_privilege(p.oid, 'SELECT'))
+"""
+
+
+def partition_parents(engine) -> "Dict[tuple, List[tuple]]":
+    """``{(schema, partition): [(schema, table), ...]}`` for every partition the login can read through its table.
+
+    PostgreSQL lists each partition as an ordinary table. One production schema had 1,000 of them for a single
+    ``contacts`` table: 1,022 of its 1,333 "tables" were partitions.
+    """
+    out: "Dict[tuple, List[tuple]]" = {}
+    with engine.connect() as conn:
+        declared = "c.relispartition" if (engine.dialect.server_version_info or (0,)) >= (10,) else "false"
+        for cs, c, ps, p in conn.exec_driver_sql(_PARTITIONS_SQL.replace("__DECLARED__", declared)):
+            out.setdefault((cs, c), []).append((ps, p))
+    return out
 
 
 def _render(declared: str, typtype: str, detail: Optional[str]) -> Optional[str]:
@@ -206,5 +260,6 @@ def unknown_types(engine, schema: Optional[str],
 
 MAINTAINED_SCHEMAS["postgresql"] = maintained_schemas
 MAINTAINED_OBJECTS["postgresql"] = maintained_objects
+PARTITIONS["postgresql"] = partition_parents
 INTERNAL_SCHEMA["postgresql"] = looks_internal
 FILL_UNKNOWN_TYPES["postgresql"] = unknown_types
