@@ -1,0 +1,13 @@
+{
+  "name": "schemagate-cloud",
+  "version": "1.0.0",
+  "description": "Ask your own SQL database questions in plain English from Claude Code: schemagate sends Claude only the tables a question needs, and only the ones you may read, then runs one read-only SELECT. Connects to the hosted schemagate.app, with no local install.",
+  "author": {
+    "name": "Xdott, Inc.",
+    "url": "https://schemagate.app"
+  },
+  "homepage": "https://schemagate.app",
+  "repository": "https://github.com/ashishsinha1602/schemagate",
+  "license": "Apache-2.0",
+  "keywords": ["text-to-sql", "sql", "database", "mcp", "postgresql", "mysql", "oracle", "sql-server", "read-only"]
+}

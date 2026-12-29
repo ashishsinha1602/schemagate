@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "schemagate": {
+      "type": "http",
+      "url": "https://schemagate.app/mcp"
+    }
+  }
+}

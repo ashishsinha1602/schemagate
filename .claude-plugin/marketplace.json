@@ -15,6 +15,13 @@
       "source": "./plugins/schemagate",
       "category": "database",
       "homepage": "https://github.com/ashishsinha1602/schemagate"
+    },
+    {
+      "name": "schemagate-cloud",
+      "description": "Hosted schemagate: ask your own SQL database in plain English from Claude Code, nothing installed locally. Read-only, and you see only the tables you may read.",
+      "source": "./plugins/schemagate-cloud",
+      "category": "database",
+      "homepage": "https://schemagate.app"
     }
   ]
 }
